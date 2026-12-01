@@ -266,7 +266,7 @@ export const DV: Record<string, string> = {
   // ── Join ──
   "Join": "މެމްބަރުވުން",
   "Membership application": "މެމްބަރޝިޕް ފޯމު",
-  "Anyone who works as a health professional in the Maldives — Maldivian or expatriate — is eligible to join. It takes about five minutes.": "ދިވެހިރާއްޖޭގައި ސިއްޙީ ދާއިރާގައި މަސައްކަތްކުރާ ކޮންމެ މީހަކަށް — ދިވެއްސެއް ނުވަތަ ބިދޭސީއެއް — މެމްބަރުވެވޭނެ. ފޯމު ފުރުމަށް ފަސް މިނެޓު ހާއިރު ނަގާނެ.",
+  "Anyone who works in the health sector in the Maldives — Maldivian or expatriate — is eligible to join. It takes about five minutes.": "ދިވެހިރާއްޖޭގައި ސިއްޙީ ދާއިރާގައި މަސައްކަތްކުރާ ކޮންމެ މީހަކަށް — ދިވެއްސެއް ނުވަތަ ބިދޭސީއެއް — މެމްބަރުވެވޭނެ. ފޯމު ފުރުމަށް ފަސް މިނެޓު ހާއިރު ނަގާނެ.",
   "Which best describes you?": "ތިޔަބޭފުޅާއާ އެންމެ ގުޅޭނީ ކޮންބައެއް؟",
   "Your details": "ތިޔަބޭފުޅާގެ މަޢުލޫމާތު",
   "Present address": "މިހާރު ދިރިއުޅުއްވާ އެޑްރެސް",
@@ -297,7 +297,7 @@ export const DV: Record<string, string> = {
   "ID preview": "އައިޑީގެ ފޮޓޯ",
   "Remove file": "ފައިލް ފުހެލާ",
   "Declaration": "އިޤްރާރު",
-  "Anyone who works as a health professional is eligible to become a member of this union.": "ސިއްޙީ ދާއިރާގައި މަސައްކަތްކުރާ ކޮންމެ މީހަކަށް މި ޔޫނިއަނުގެ މެމްބަރަކަށް ވެވޭނެއެވެ.",
+  "Anyone who works in the health sector is eligible to become a member of this union.": "ސިއްޙީ ދާއިރާގައި މަސައްކަތްކުރާ ކޮންމެ މީހަކަށް މި ޔޫނިއަނުގެ މެމްބަރަކަށް ވެވޭނެއެވެ.",
   "A copy of your National ID / Passport must be enclosed with your application (uploaded above).": "ފޯމާއެކު އައިޑީ ކާޑު / ޕާސްޕޯޓުގެ ކޮޕީ ހުށަހަޅަންވާނެއެވެ (މަތީގައި އަޕްލޯޑްކުރުން).",
   "Signature": "ސޮއި",
   "Date": "ތާރީޚު",
@@ -325,7 +325,7 @@ export const DV: Record<string, string> = {
   "Support & Admin Staff": "ސަޕޯޓް އަދި އިދާރީ މުވައްޒަފުން",
   "Health administration, attendants and support services.": "ސިއްޙީ އިދާރާ، އެޓެންޑެންޓުން އަދި ސަޕޯޓް ޚިދުމަތްތައް.",
   "Expatriate Health Workers": "ބިދޭސީ ސިއްޙީ މުވައްޒަފުން",
-  "Health professionals working in the Maldives on a work permit.": "ވޯކް ޕާމިޓެއްގައި ދިވެހިރާއްޖޭގައި މަސައްކަތްކުރާ ސިއްޙީ މުވައްޒަފުން.",
+  "Anyone working in the health sector in the Maldives on a work permit.": "ވޯކް ޕާމިޓެއްގައި ދިވެހިރާއްޖޭގައި މަސައްކަތްކުރާ ސިއްޙީ މުވައްޒަފުން.",
   // professions (the stored value stays English; only the label changes)
   "Nurse": "ނާސް",
   "Midwife": "މިޑްވައިފް",
