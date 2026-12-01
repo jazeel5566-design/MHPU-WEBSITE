@@ -3,7 +3,7 @@ import { Download, Search } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
-import { ATOLLS, MEMBER_STATUSES, PROFESSIONS } from "@/lib/constants";
+import { ATOLLS, LEGACY_PROFESSIONS, MEMBER_STATUSES, PROFESSIONS } from "@/lib/constants";
 import { duesCollection, overdueWhere } from "@/lib/dues";
 import { formatDate } from "@/lib/utils";
 import { Badge, Card, Notice, PageHeader, Select, StatusBadge, Table, Td, Th, buttonClass, EmptyState } from "@/components/ui";
@@ -45,7 +45,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
             <input name="q" defaultValue={sp.q} placeholder="Name, number, email, phone, ID, workplace…" className="h-10 w-full rounded-xl border border-line ps-9 pe-3 text-sm" />
           </div>
           <Select name="status" defaultValue={sp.status ?? ""} className="h-10 py-2"><option value="">Any status</option>{MEMBER_STATUSES.map((s) => <option key={s}>{s}</option>)}</Select>
-          <Select name="profession" defaultValue={sp.profession ?? ""} className="h-10 py-2"><option value="">Any profession</option>{PROFESSIONS.map((s) => <option key={s}>{s}</option>)}</Select>
+          <Select name="profession" defaultValue={sp.profession ?? ""} className="h-10 py-2"><option value="">Any profession</option><optgroup label="NPC job matrix disciplines">{PROFESSIONS.map((s) => <option key={s}>{s}</option>)}</optgroup><optgroup label="Earlier categories">{LEGACY_PROFESSIONS.map((s) => <option key={s}>{s}</option>)}</optgroup></Select>
           <Select name="atoll" defaultValue={sp.atoll ?? ""} className="h-10 py-2"><option value="">Any atoll</option>{ATOLLS.map((s) => <option key={s}>{s}</option>)}</Select>
           <Select name="union" defaultValue={sp.union ?? ""} className="h-10 py-2"><option value="">Any union</option>{unions.map((u) => <option key={u.id} value={u.id}>{u.shortName}</option>)}<option value="none">No union</option></Select>
           <Select name="dues" defaultValue={sp.dues ?? ""} className="h-10 py-2"><option value="">Any dues</option><option value="overdue">Overdue</option></Select>
