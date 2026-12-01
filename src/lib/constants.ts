@@ -36,10 +36,12 @@ export const ATOLLS = [
 ];
 
 /** Health Service disciplines from the National Pay Commission job matrices
- *  (finance.gov.mv/national-pay-commission/job-matrices), plus Student and Other.
+ *  (finance.gov.mv/national-pay-commission/job-matrices), plus Attendants, Drivers and
+ *  Social Workers (added by the union), then Student and Other.
  *  "Student" is exempt from dues, so keep it. */
 export const PROFESSIONS = [
   "Anesthesia & Operation Theatre Technologists",
+  "Attendants",
   "Biomedical Engineers",
   "Biomedical Equipment Technicians",
   "Blood Service Managers",
@@ -51,6 +53,7 @@ export const PROFESSIONS = [
   "Dentists",
   "Dialysis Technologists",
   "Dietitians",
+  "Drivers",
   "Embryologists",
   "Endoscopy Technologists",
   "Family Health Officers",
@@ -58,15 +61,15 @@ export const PROFESSIONS = [
   "Food Quality Assurance Professionals",
   "General Medical Practitioners",
   "Health Care Administration Managers",
+  "Health Care Administration Professionals",
   "Health Care Safety & Quality Control Professionals",
   "Health Directorate Managers",
   "Health Inspections Professionals",
-  "Health Care Administration Professionals",
   "Health Laboratory Technologists",
   "Health Quality Assurance Managers",
-  "Health Service Trainees",
   "Health Service Management & Development Managers",
   "Health Service Management & Development Professionals",
+  "Health Service Trainees",
   "Hospital Managers & Administrators",
   "Laboratory Safety & Quality Control Professionals",
   "Medical Directors",
@@ -102,6 +105,7 @@ export const PROFESSIONS = [
   "Regulatory Pharmacy Managers",
   "Regulatory Pharmacy Professionals",
   "Respiratory Therapists",
+  "Social Workers",
   "Sonographers",
   "Special Care Nurses",
   "Specialist Dentists",
@@ -109,8 +113,8 @@ export const PROFESSIONS = [
   "Specialist Nurses",
   "Speech-Language Pathologists & Audiologists",
   "Sports Dietitians",
-  "Sports Nurses",
   "Sports Medical Professionals",
+  "Sports Nurses",
   "Sports Therapists",
   "Sub-Specialist Dentists",
   "Sub-Specialist Medical Practitioners",
