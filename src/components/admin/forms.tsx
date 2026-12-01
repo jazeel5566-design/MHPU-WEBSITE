@@ -5,7 +5,7 @@ import {
   approveApplication, updateMember, recordPayment, resetPassword, staffReply, createBallot,
   saveAffiliate, createStaff, saveSettings, startDuesCollection, stopDuesCollection, type AState,
 } from "@/app/actions/admin";
-import { ATOLLS, MEMBER_STATUSES, PROFESSIONS, ROLE_LABELS, ROLES } from "@/lib/constants";
+import { ATOLLS, LEGACY_PROFESSIONS, MEMBER_STATUSES, PROFESSIONS, ROLE_LABELS, ROLES } from "@/lib/constants";
 import { Field, Input, Notice, Select, Textarea, Checkbox } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import type { Settings } from "@/lib/settings";
@@ -61,7 +61,7 @@ export function MemberEditForm({ m, affiliates, readOnly }: { m: M; affiliates: 
         <Field label="Present address"><Input name="address" defaultValue={m.address ?? ""} /></Field>
         <Field label="Nationality"><Input name="nationality" defaultValue={m.nationality} /></Field>
         <Field label="Member since"><Input type="date" name="joinedAt" defaultValue={m.joinedAt} /></Field>
-        <Field label="Profession"><Select name="profession" defaultValue={m.profession}>{PROFESSIONS.map((p) => <option key={p}>{p}</option>)}</Select></Field>
+        <Field label="Profession"><Select name="profession" defaultValue={m.profession}><optgroup label="NPC job matrix disciplines">{PROFESSIONS.map((p) => <option key={p}>{p}</option>)}</optgroup><optgroup label="Earlier categories">{LEGACY_PROFESSIONS.map((p) => <option key={p}>{p}</option>)}{m.profession && !PROFESSIONS.includes(m.profession) && !LEGACY_PROFESSIONS.includes(m.profession) && <option>{m.profession}</option>}</optgroup></Select></Field>
         <Field label="Job title"><Input name="role" defaultValue={m.role ?? ""} /></Field>
         <Field label="Workplace"><Input name="employer" defaultValue={m.employer} /></Field>
         <Field label="Atoll"><Select name="atoll" defaultValue={m.atoll}>{ATOLLS.map((a) => <option key={a}>{a}</option>)}</Select></Field>
