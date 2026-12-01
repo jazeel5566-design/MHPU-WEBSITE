@@ -25,7 +25,7 @@ function Result({ state }: { state: AState }) {
   );
 }
 
-export function ApproveForm({ id, affiliates, defaultAffiliateId }: { id: string; affiliates: { id: string; shortName: string }[]; defaultAffiliateId?: string | null }) {
+export function ApproveForm({ id, affiliates, defaultAffiliateId, otherProfession }: { id: string; affiliates: { id: string; shortName: string }[]; defaultAffiliateId?: string | null; otherProfession?: string | null }) {
   const [state, action] = useActionState<AState, FormData>(approveApplication, {});
   if (state.ok)
     return (
@@ -39,6 +39,7 @@ export function ApproveForm({ id, affiliates, defaultAffiliateId }: { id: string
     <form action={action} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="id" value={id} />
       <Field label="Workplace union"><Select name="affiliateId" defaultValue={defaultAffiliateId ?? ""} className="h-9 py-1.5"><option value="">None</option>{affiliates.map((a) => <option key={a.id} value={a.id}>{a.shortName}</option>)}</Select></Field>
+      {otherProfession && <Field label="Add profession to the list" hint="They chose Other. Correct the wording if needed; clear it to leave the list unchanged."><Input name="newProfession" defaultValue={otherProfession} maxLength={80} className="h-9 py-1.5" /></Field>}
       <SubmitButton size="sm" pendingText="Approving…">Approve & create login</SubmitButton>
       {state.error && <div className="w-full"><Result state={state} /></div>}
     </form>
@@ -47,7 +48,7 @@ export function ApproveForm({ id, affiliates, defaultAffiliateId }: { id: string
 
 type M = { userTitle?: string | null; hasLogin?: boolean; id: string; fullName: string; phone: string; email: string; idNumber: string; address: string | null; nationality: string; joinedAt: string; unionMemberNo: string | null; needsReview: boolean; reviewNote: string | null; profession: string; role: string | null; employer: string; atoll: string; status: string; affiliateId: string | null; isRep: boolean; notes: string | null; duesPaidUntil: string };
 
-export function MemberEditForm({ m, affiliates, readOnly }: { m: M; affiliates: { id: string; name: string }[]; readOnly?: boolean }) {
+export function MemberEditForm({ m, affiliates, readOnly, extraProfessions = [] }: { m: M; affiliates: { id: string; name: string }[]; readOnly?: boolean; extraProfessions?: string[] }) {
   const [state, action] = useActionState<AState, FormData>(updateMember, {});
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2">
@@ -61,7 +62,7 @@ export function MemberEditForm({ m, affiliates, readOnly }: { m: M; affiliates: 
         <Field label="Present address"><Input name="address" defaultValue={m.address ?? ""} /></Field>
         <Field label="Nationality"><Input name="nationality" defaultValue={m.nationality} /></Field>
         <Field label="Member since"><Input type="date" name="joinedAt" defaultValue={m.joinedAt} /></Field>
-        <Field label="Profession"><Select name="profession" defaultValue={m.profession}><optgroup label="NPC job matrix disciplines">{PROFESSIONS.map((p) => <option key={p}>{p}</option>)}</optgroup><optgroup label="Earlier categories">{LEGACY_PROFESSIONS.map((p) => <option key={p}>{p}</option>)}{m.profession && !PROFESSIONS.includes(m.profession) && !LEGACY_PROFESSIONS.includes(m.profession) && <option>{m.profession}</option>}</optgroup></Select></Field>
+        <Field label="Profession"><Select name="profession" defaultValue={m.profession}><optgroup label="NPC job matrix disciplines">{PROFESSIONS.map((p) => <option key={p}>{p}</option>)}</optgroup>{extraProfessions.length > 0 && <optgroup label="Added from applications">{extraProfessions.map((p) => <option key={p}>{p}</option>)}</optgroup>}<optgroup label="Earlier categories">{LEGACY_PROFESSIONS.map((p) => <option key={p}>{p}</option>)}{m.profession && !PROFESSIONS.includes(m.profession) && !LEGACY_PROFESSIONS.includes(m.profession) && !extraProfessions.includes(m.profession) && <option>{m.profession}</option>}</optgroup></Select></Field>
         <Field label="Job title"><Input name="role" defaultValue={m.role ?? ""} /></Field>
         <Field label="Workplace"><Input name="employer" defaultValue={m.employer} /></Field>
         <Field label="Atoll"><Select name="atoll" defaultValue={m.atoll}>{ATOLLS.map((a) => <option key={a}>{a}</option>)}</Select></Field>

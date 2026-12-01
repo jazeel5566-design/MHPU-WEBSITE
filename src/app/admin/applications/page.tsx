@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { otherProfessionText } from "@/lib/professions";
 import { Download, FileText, ExternalLink, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
@@ -80,7 +81,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               </div>
               {a.status === "PENDING" && (
                 <div className="flex flex-col gap-4 border-t border-line px-5 py-4 lg:flex-row lg:items-end lg:justify-between">
-                  <ApproveForm id={a.id} affiliates={affiliates} defaultAffiliateId={a.affiliateId} />
+                  <ApproveForm id={a.id} affiliates={affiliates} defaultAffiliateId={a.affiliateId} otherProfession={otherProfessionText(a.profession)} />
                   <form action={rejectApplication} className="flex items-end gap-2">
                     <input type="hidden" name="id" value={a.id} />
                     <Input name="note" placeholder="Reason (optional)" className="h-9 py-1.5" />
