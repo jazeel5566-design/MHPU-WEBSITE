@@ -28,7 +28,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function JoinForm({ dues, registration, unions }: { dues: number; registration: number; unions: { id: string; name: string; workplace: string | null; matchNames: string | null }[] }) {
+export function JoinForm({ professions = PROFESSIONS, dues, registration, unions }: { professions?: string[]; dues: number; registration: number; unions: { id: string; name: string; workplace: string | null; matchNames: string | null }[] }) {
   const T = useT();
   const [state, action] = useActionState<FormState, FormData>(applyToJoin, {});
   const [cat, setCat] = useState("");
@@ -117,7 +117,7 @@ export function JoinForm({ dues, registration, unions }: { dues: number; registr
                 : <p className="rounded-xl bg-sand-50 px-3 py-2.5 text-sm text-muted">{T("No workplace union is registered for this workplace yet — no problem, you'll join MHPU directly.")}</p>}
             </div>
           )}
-          <Field label={T("Profession")}><Select name="profession" value={profession} onChange={(e) => setProfession(e.target.value)}><option value="">{T("Choose…")}</option>{PROFESSIONS.map((p) => <option key={p} value={p}>{T(p)}</option>)}</Select></Field>
+          <Field label={T("Profession")}><Select name="profession" value={profession} onChange={(e) => setProfession(e.target.value)}><option value="">{T("Choose…")}</option>{professions.map((p) => <option key={p} value={p}>{T(p)}</option>)}</Select></Field>
           {profession === "Other" && <Field label={T("Your profession")} hint={T("Tell us what you do, e.g. hospital attendant")}><Input name="professionOther" required maxLength={80} autoFocus /></Field>}
           <Field label={T("Atoll / city of workplace")}><Select name="atoll" defaultValue=""><option value="">{T("Choose…")}</option>{ATOLLS.map((a) => <option key={a} value={a}>{T(a)}</option>)}</Select></Field>
           <Field label={T("Island")}><Input name="island" /></Field>

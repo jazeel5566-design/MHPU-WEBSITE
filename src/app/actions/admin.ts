@@ -1,5 +1,6 @@
 "use server";
 import bcrypt from "bcryptjs";
+import { addExtraProfession } from "@/lib/professions";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -45,12 +46,15 @@ export async function approveApplication(_: AState, fd: FormData): Promise<AStat
   const membershipNo = await nextMembershipNo();
   const affiliateId = optStr(fd, "affiliateId") ?? app.affiliateId;
   const nationality = /^maldives$/i.test(app.country.trim()) ? "Maldivian" : app.country;
+  // "Other: …" professions: staff may correct the wording, and it's added to the dropdown.
+  const newProfession = optStr(fd, "newProfession");
   await db.$transaction(async (tx) => {
+    const profession = newProfession ? await addExtraProfession(tx, newProfession) : app.profession ?? app.jobTitle;
     const user = await tx.user.create({ data: { email: app.email, name: app.fullName, role: "MEMBER", passwordHash: await bcrypt.hash(pw, 10) } });
     const member = await tx.member.create({
       data: {
         membershipNo, fullName: app.fullName, idNumber: app.idNumber, nationality, address: app.address, phone: app.phone, email: app.email,
-        profession: app.profession ?? app.jobTitle, role: app.jobTitle, employer: app.employer, atoll: app.atoll ?? "Not specified", island: app.island,
+        profession, role: app.jobTitle, employer: app.employer, atoll: app.atoll ?? "Not specified", island: app.island,
         userId: user.id, status: "ACTIVE", // approved applicants are active straight away
         ...(await unionNumberFor(tx, affiliateId ?? null)),
       },

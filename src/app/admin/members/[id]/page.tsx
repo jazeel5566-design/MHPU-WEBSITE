@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getExtraProfessions } from "@/lib/professions";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
@@ -49,7 +50,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <Card><CardHeader title="Member details" desc={isAdmin ? undefined : "Read-only for caseworkers"} /><div className="p-5">
-            <MemberEditForm readOnly={!isAdmin} affiliates={affiliates} m={{ ...m, duesPaidUntil: m.duesPaidUntil?.toISOString().slice(0, 10) ?? "", joinedAt: m.joinedAt.toISOString().slice(0, 10), userTitle: m.user?.title ?? null, hasLogin: !!m.user }} />
+            <MemberEditForm readOnly={!isAdmin} affiliates={affiliates} extraProfessions={await getExtraProfessions()} m={{ ...m, duesPaidUntil: m.duesPaidUntil?.toISOString().slice(0, 10) ?? "", joinedAt: m.joinedAt.toISOString().slice(0, 10), userTitle: m.user?.title ?? null, hasLogin: !!m.user }} />
           </div></Card>
           <Card>
             <CardHeader title={`Cases (${m.cases.length})`} />

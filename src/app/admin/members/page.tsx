@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getExtraProfessions } from "@/lib/professions";
 import { Download, Search } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -27,6 +28,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
     ...(sp.q ? { AND: [{ OR: [{ fullName: { contains: sp.q, mode: "insensitive" as const } }, { membershipNo: { contains: sp.q.toUpperCase(), mode: "insensitive" as const } }, { email: { contains: sp.q.toLowerCase(), mode: "insensitive" as const } }, { phone: { contains: sp.q, mode: "insensitive" as const } }, { idNumber: { contains: sp.q, mode: "insensitive" as const } }, { employer: { contains: sp.q, mode: "insensitive" as const } }] }] } : {}),
   };
   const unions = await db.affiliate.findMany({ select: { id: true, shortName: true }, orderBy: { shortName: "asc" } });
+  const extraProfessions = await getExtraProfessions();
   const [members, total] = await Promise.all([
     db.member.findMany({ where, include: { affiliate: { select: { shortName: true } } }, orderBy: sp.review ? { membershipNo: "asc" } : { joinedAt: "desc" }, take, skip: (page - 1) * take }),
     db.member.count({ where }),
@@ -45,7 +47,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
             <input name="q" defaultValue={sp.q} placeholder="Name, number, email, phone, ID, workplace…" className="h-10 w-full rounded-xl border border-line ps-9 pe-3 text-sm" />
           </div>
           <Select name="status" defaultValue={sp.status ?? ""} className="h-10 py-2"><option value="">Any status</option>{MEMBER_STATUSES.map((s) => <option key={s}>{s}</option>)}</Select>
-          <Select name="profession" defaultValue={sp.profession ?? ""} className="h-10 py-2"><option value="">Any profession</option><optgroup label="NPC job matrix disciplines">{PROFESSIONS.map((s) => <option key={s}>{s}</option>)}</optgroup><optgroup label="Earlier categories">{LEGACY_PROFESSIONS.map((s) => <option key={s}>{s}</option>)}</optgroup></Select>
+          <Select name="profession" defaultValue={sp.profession ?? ""} className="h-10 py-2"><option value="">Any profession</option><optgroup label="NPC job matrix disciplines">{PROFESSIONS.map((s) => <option key={s}>{s}</option>)}</optgroup>{extraProfessions.length > 0 && <optgroup label="Added from applications">{extraProfessions.map((s) => <option key={s}>{s}</option>)}</optgroup>}<optgroup label="Earlier categories">{LEGACY_PROFESSIONS.map((s) => <option key={s}>{s}</option>)}</optgroup></Select>
           <Select name="atoll" defaultValue={sp.atoll ?? ""} className="h-10 py-2"><option value="">Any atoll</option>{ATOLLS.map((s) => <option key={s}>{s}</option>)}</Select>
           <Select name="union" defaultValue={sp.union ?? ""} className="h-10 py-2"><option value="">Any union</option>{unions.map((u) => <option key={u.id} value={u.id}>{u.shortName}</option>)}<option value="none">No union</option></Select>
           <Select name="dues" defaultValue={sp.dues ?? ""} className="h-10 py-2"><option value="">Any dues</option><option value="overdue">Overdue</option></Select>
