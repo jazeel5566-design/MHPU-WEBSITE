@@ -165,7 +165,7 @@ export function JoinForm({ dues, registration, unions }: { dues: number; registr
           <div className="rounded-xl bg-brand-900 p-4 text-white"><div className="text-xs text-brand-200">{T("Monthly")}</div><div className="text-xl font-extrabold">MVR {dues}</div></div>
         </div>
         <ul className="mt-4 list-disc space-y-1 ps-5 text-xs text-muted">
-          <li>{T("Anyone who works as a health professional is eligible to become a member of this union.")}</li>
+          <li>{T("Anyone who works in the health sector is eligible to become a member of this union.")}</li>
           <li>{T("A copy of your National ID / Passport must be enclosed with your application (uploaded above).")}</li>
           <li>{T("Your ID copy and signature are stored privately and only seen by MHPU's membership office.")}</li>
         </ul>

@@ -14,7 +14,7 @@ export default async function JoinPage() {
   const [s, unions] = await Promise.all([getSettings(), db.affiliate.findMany({ where: { active: true }, select: { id: true, name: true, workplace: true, matchNames: true }, orderBy: { name: "asc" } })]);
   return (
     <>
-      <PageHero kicker={T("Join")} title={T("Membership application")} desc={T("Anyone who works as a health professional in the Maldives — Maldivian or expatriate — is eligible to join. It takes about five minutes.")} image={photos.join} />
+      <PageHero kicker={T("Join")} title={T("Membership application")} desc={T("Anyone who works in the health sector in the Maldives — Maldivian or expatriate — is eligible to join. It takes about five minutes.")} image={photos.join} />
       <div className="mx-auto grid max-w-7xl gap-12 px-4 py-12 lg:grid-cols-[1fr_320px]">
         <JoinForm dues={Number(s.monthlyDues) || 100} registration={Number(s.registrationFee) || 100} unions={unions} />
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">

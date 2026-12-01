@@ -135,7 +135,7 @@ export const JOIN_CATEGORIES = [
   { id: "allied", label: "Allied Health", desc: "Lab, imaging, pharmacy, physio, paramedics and more." },
   { id: "community", label: "Public & Community Health", desc: "Health centres, island clinics and public-health teams." },
   { id: "support", label: "Support & Admin Staff", desc: "Health administration, attendants and support services." },
-  { id: "expat", label: "Expatriate Health Workers", desc: "Health professionals working in the Maldives on a work permit." },
+  { id: "expat", label: "Expatriate Health Workers", desc: "Anyone working in the health sector in the Maldives on a work permit." },
 ];
 
 export const POST_STATUSES = ["DRAFT", "IN_REVIEW", "SCHEDULED", "PUBLISHED", "ARCHIVED"] as const;
