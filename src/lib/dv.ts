@@ -343,6 +343,9 @@ export const DV: Record<string, string> = {
   "Support Staff": "ސަޕޯޓް ސްޓާފް",
   "Student": "ދަރިވަރެއް",
   "Other": "އެހެނިހެން",
+  "Your profession": "ތިޔަބޭފުޅާގެ ވަޒީފާ",
+  "Tell us what you do, e.g. hospital attendant": "ކުރައްވާ މަސައްކަތް ލިޔުއްވާ، މިސާލަކަށް: ހޮސްޕިޓަލް އެޓެންޑެންޓް",
+  "Please tell us your profession in the box under \"Other\".": "\"އެހެނިހެން\" ގެ ދަށުގައިވާ ބޮކްސްގައި ތިޔަބޭފުޅާގެ ވަޒީފާ ލިޔުއްވާ.",
   // atolls
   "Malé City": "މާލެ ސިޓީ", "Haa Alifu": "ހއ. އަތޮޅު", "Haa Dhaalu": "ހދ. އަތޮޅު", "Shaviyani": "ށ. އަތޮޅު", "Noonu": "ނ. އަތޮޅު",
   "Raa": "ރ. އަތޮޅު", "Baa": "ބ. އަތޮޅު", "Lhaviyani": "ޅ. އަތޮޅު", "Kaafu": "ކ. އަތޮޅު", "Alifu Alifu": "އއ. އަތޮޅު",

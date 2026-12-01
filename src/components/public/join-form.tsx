@@ -37,6 +37,7 @@ export function JoinForm({ dues, registration, unions }: { dues: number; registr
   const [preview, setPreview] = useState("");
   const [signed, setSigned] = useState(false);
   const [employer, setEmployer] = useState("");
+  const [profession, setProfession] = useState("");
   const matched = matchWorkplaceUnion(employer, unions);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -116,7 +117,8 @@ export function JoinForm({ dues, registration, unions }: { dues: number; registr
                 : <p className="rounded-xl bg-sand-50 px-3 py-2.5 text-sm text-muted">{T("No workplace union is registered for this workplace yet — no problem, you'll join MHPU directly.")}</p>}
             </div>
           )}
-          <Field label={T("Profession")}><Select name="profession" defaultValue=""><option value="">{T("Choose…")}</option>{PROFESSIONS.map((p) => <option key={p} value={p}>{T(p)}</option>)}</Select></Field>
+          <Field label={T("Profession")}><Select name="profession" value={profession} onChange={(e) => setProfession(e.target.value)}><option value="">{T("Choose…")}</option>{PROFESSIONS.map((p) => <option key={p} value={p}>{T(p)}</option>)}</Select></Field>
+          {profession === "Other" && <Field label={T("Your profession")} hint={T("Tell us what you do, e.g. hospital attendant")}><Input name="professionOther" required maxLength={80} autoFocus /></Field>}
           <Field label={T("Atoll / city of workplace")}><Select name="atoll" defaultValue=""><option value="">{T("Choose…")}</option>{ATOLLS.map((a) => <option key={a} value={a}>{T(a)}</option>)}</Select></Field>
           <Field label={T("Island")}><Input name="island" /></Field>
           <Field label={T("Referred by a colleague?")} hint={T("Their name or membership number (optional)")}><Input name="referredBy" /></Field>

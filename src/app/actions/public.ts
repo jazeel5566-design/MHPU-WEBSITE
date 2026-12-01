@@ -56,6 +56,7 @@ const joinSchema = z.object({
   jobTitle: z.string().trim().min(2, "Enter your job / job title"),
   employer: z.string().trim().min(2, "Enter your hospital or company"),
   profession: z.string().optional(),
+  professionOther: z.string().trim().max(80, "Keep your profession under 80 characters").optional(),
   atoll: z.string().optional(),
   island: z.string().trim().optional(),
   category: z.string().optional(),
@@ -78,7 +79,12 @@ export async function applyToJoin(_: FormState, fd: FormData): Promise<FormState
   const signature = str(fd, "signature");
   if (!signature) return { error: "Please sign in the signature box before submitting." };
 
-  const { consent, declarationDate, ...data } = r.data;
+  const { consent, declarationDate, professionOther, ...data } = r.data;
+  // "Other" asks the applicant to say what their profession is; it's stored as "Other: <their words>".
+  if (data.profession === "Other") {
+    if (!professionOther) return { error: "Please tell us your profession in the box under \"Other\"." };
+    data.profession = `Other: ${professionOther}`;
+  }
   // Every member comes through a workplace union: required whenever unions are listed on the form.
   const unionCount = await db.affiliate.count({ where: { active: true } });
   // The workplace union is picked automatically from the hospital/company entered.
