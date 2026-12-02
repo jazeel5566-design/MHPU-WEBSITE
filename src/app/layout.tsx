@@ -16,6 +16,10 @@ export const metadata: Metadata = {
   description: "The trade union federation for nurses, doctors, allied-health and support staff across the Maldives.",
 };
 
+// Every page depends on the visitor (language, login) and the database, so nothing is built in advance:
+// a slow database connection must not fail the deployment.
+export const dynamic = "force-dynamic";
+
 export const viewport: Viewport = { themeColor: "#2c2f3b" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
