@@ -10,6 +10,7 @@ import { livePosts, liveOrder, postsForLang } from "@/lib/content";
 import { renderMarkdown } from "@/lib/markdown";
 import { formatDate, readingTime } from "@/lib/utils";
 import { labelOf, POST_CATEGORIES } from "@/lib/constants";
+import { siteUrl } from "@/lib/security";
 import { coverFor } from "@/lib/images";
 import { Badge, ButtonLink } from "@/components/ui";
 import { PostCard } from "@/components/public/cards";
@@ -22,7 +23,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const p = await db.post.findUnique({ where: { slug }, select: { title: true, titleDv: true, excerpt: true, excerptDv: true, coverImage: true } });
   if (!p) return {};
   const v = postIn(p, await getLang());
-  return { title: v.title, description: v.excerpt ?? undefined, openGraph: p.coverImage ? { images: [p.coverImage] } : undefined };
+  // Shared links need all of this for a preview, so articles without a cover use the photo shown on their card.
+  const site = await siteUrl();
+  const description = v.excerpt || undefined;
+  const images = [new URL(p.coverImage || coverFor(slug), site).toString()];
+  return {
+    title: v.title,
+    ...(description ? { description } : {}),
+    openGraph: { type: "article", url: `${site}/news/${slug}`, siteName: "MHPU", title: v.title, description, images },
+    twitter: { card: "summary_large_image", title: v.title, description, images },
+  };
 }
 
 /** Text without markdown, for comparing the standfirst with the first paragraph. */
@@ -58,6 +68,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const firstPara = body.split(/\n\s*\n/)[0] ?? "";
   const showExcerpt = !!v.excerpt && !plain(firstPara).startsWith(plain(v.excerpt).slice(0, 80));
   const date = formatDate(post.publishedAt ?? post.publishAt, { day: "numeric", month: "long", year: "numeric" });
+  const share = { url: `${await siteUrl()}/news/${post.slug}`, title: v.title };
   const isFeature = post.category === "FEATURE";
   const dir = isDv ? "rtl" : undefined;
 
@@ -119,7 +130,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           )}
           <div className="mt-8 max-w-3xl rounded-2xl bg-sand-50 p-5 text-center lg:hidden">
             <div className="text-sm font-semibold">{T("Share this with your colleagues")}</div>
-            <ShareButtons />
+            <ShareButtons {...share} />
           </div>
         </div>
 
@@ -128,7 +139,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           <div className="sticky top-24 space-y-6">
             <div className="rounded-2xl border border-line bg-white p-5">
               <div className="text-sm font-bold">{T("Share this with your colleagues")}</div>
-              <ShareButtons />
+              <ShareButtons {...share} />
             </div>
             {sidebar.length > 0 && (
               <div className="rounded-2xl border border-line bg-white p-5">

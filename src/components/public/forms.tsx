@@ -52,7 +52,7 @@ export function ContactForm() {
   );
 }
 
-export function PetitionForm({ campaignId, ask }: { campaignId: string; ask?: string | null }) {
+export function PetitionForm({ campaignId, ask, share }: { campaignId: string; ask?: string | null; share: { url: string; title: string } }) {
   const T = useT();
   const [state, action] = useActionState<FormState, FormData>(signPetition, {});
   if (state.ok)
@@ -60,7 +60,7 @@ export function PetitionForm({ campaignId, ask }: { campaignId: string; ask?: st
       <div className="rounded-2xl bg-emerald-50 p-5 text-center">
         <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
         <p className="mt-2 font-semibold text-emerald-900">{state.message}</p>
-        <ShareButtons />
+        <ShareButtons {...share} />
       </div>
     );
   return (
@@ -81,24 +81,23 @@ export function PetitionForm({ campaignId, ask }: { campaignId: string; ask?: st
   );
 }
 
-export function ShareButtons() {
-  const share = (net: string) => {
-    const url = encodeURIComponent(window.location.href);
-    const text = encodeURIComponent(document.title);
-    const map: Record<string, string> = {
-      whatsapp: `https://wa.me/?text=${text}%20${url}`,
-      facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
-      x: `https://x.com/intent/tweet?text=${text}&url=${url}`,
-      viber: `viber://forward?text=${text}%20${url}`,
-    };
-    window.open(map[net], "_blank", "noopener");
-  };
+/** Real links rather than window.open: phones hand a tapped link to the app, and block scripted ones. */
+export function ShareButtons({ url, title }: { url: string; title: string }) {
+  const u = encodeURIComponent(url);
+  const t = encodeURIComponent(title);
+  const links = [
+    { name: "WhatsApp", href: `https://wa.me/?text=${t}%20${u}` },
+    // An app address, so no new tab: it would stay open and blank.
+    { name: "Viber", href: `viber://forward?text=${t}%20${u}`, app: true },
+    { name: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
+    { name: "X (Twitter)", href: `https://x.com/intent/tweet?text=${t}&url=${u}` },
+  ];
   return (
     <div className="mt-3 flex flex-wrap justify-center gap-2">
-      {["whatsapp", "viber", "facebook", "x"].map((n) => (
-        <button key={n} type="button" onClick={() => share(n)} className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold capitalize text-ink ring-1 ring-line hover:ring-brand-400">
-          {n === "x" ? "X" : n}
-        </button>
+      {links.map((l) => (
+        <a key={l.name} href={l.href} {...(l.app ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="rounded-full bg-white px-3 py-2 text-xs font-semibold text-ink ring-1 ring-line hover:ring-brand-400">
+          {l.name}
+        </a>
       ))}
     </div>
   );
