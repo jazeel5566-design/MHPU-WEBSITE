@@ -4,6 +4,7 @@ import { Users, Trophy } from "lucide-react";
 import { db } from "@/lib/db";
 import { getLang, pick, getT } from "@/lib/i18n";
 import { renderMarkdown } from "@/lib/markdown";
+import { siteUrl } from "@/lib/security";
 import { timeAgo } from "@/lib/utils";
 import { Card, Progress, Badge } from "@/components/ui";
 import { PetitionForm } from "@/components/public/forms";
@@ -48,7 +49,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ slug:
                 </div>
                 <Progress value={signed} max={c.goal} />
                 <h2 className="mb-3 mt-6 text-lg font-bold">{T("Add your name")}</h2>
-                <PetitionForm campaignId={c.id} ask={c.petitionAsk} />
+                <PetitionForm campaignId={c.id} ask={c.petitionAsk} share={{ url: `${await siteUrl()}/campaigns/${c.slug}`, title: pick(lang, c.title, c.titleDv) }} />
               </>
             ) : (
               <Badge>{T("Campaign closed")}</Badge>
