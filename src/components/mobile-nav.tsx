@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
@@ -20,7 +21,9 @@ export function MobileNav({ items, footer, hideFrom = "lg:hidden" }: { items: { 
       <button onClick={() => setOpen(true)} className="grid size-10 place-items-center rounded-full hover:bg-sand-100" aria-label={T("Open menu")}>
         <Menu className="size-5" />
       </button>
-      {open && (
+      {/* Drawn on <body>: the headers use backdrop-blur, which would otherwise trap
+          this fixed panel inside the header's box (it showed squashed on phones). */}
+      {open && createPortal(
         <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={() => setOpen(false)} />
           <nav className="absolute inset-y-0 end-0 flex w-[85%] max-w-sm flex-col bg-white p-5 shadow-2xl animate-fade-up">
@@ -46,7 +49,8 @@ export function MobileNav({ items, footer, hideFrom = "lg:hidden" }: { items: { 
             </ul>
             {footer && <div className="border-t border-line pt-4">{footer}</div>}
           </nav>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

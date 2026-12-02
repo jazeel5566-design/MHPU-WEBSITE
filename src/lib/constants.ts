@@ -148,7 +148,7 @@ export const POST_CATEGORIES = [
   { id: "PRESS_RELEASE", label: "Press release" },
   { id: "STATEMENT", label: "Statement" },
   { id: "NOTICE", label: "Member notice" },
-  { id: "FEATURE", label: "Feature story" },
+  { id: "FEATURE", label: "Featured articles" },
 ];
 
 export const CASE_TYPES = [
