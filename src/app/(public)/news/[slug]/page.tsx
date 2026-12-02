@@ -32,7 +32,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const T = await getT();
   const { slug } = await params;
   const [lang, a, f] = await Promise.all([getLang(), audience(), features()]);
-  const post = await db.post.findFirst({ where: { slug, ...livePosts(["PUBLIC", "MEMBERS"]) }, include: { author: { select: { name: true, title: true } } } });
+  const post = await db.post.findFirst({ where: { slug, ...livePosts(["PUBLIC", "MEMBERS"]) }, include: { author: { select: { name: true } } } });
   if (!post) notFound();
 
   // Members only: the article itself, its news tab (e.g. Member notices), or the whole News page.
@@ -58,6 +58,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const firstPara = body.split(/\n\s*\n/)[0] ?? "";
   const showExcerpt = !!v.excerpt && !plain(firstPara).startsWith(plain(v.excerpt).slice(0, 80));
   const date = formatDate(post.publishedAt ?? post.publishAt, { day: "numeric", month: "long", year: "numeric" });
+  const isFeature = post.category === "FEATURE";
   const dir = isDv ? "rtl" : undefined;
 
   return (
@@ -73,12 +74,15 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           <h1 className={`mt-4 max-w-4xl text-3xl font-extrabold leading-tight tracking-tight text-balance sm:text-4xl lg:text-5xl ${isDv ? "dv-text !leading-snug" : ""}`}>{v.title}</h1>
           {showExcerpt && <p className={`mt-4 max-w-3xl text-lg leading-relaxed text-muted sm:text-xl ${isDv ? "dv-text" : ""}`}>{v.excerpt}</p>}
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
-            <span className="inline-flex items-center gap-2">
-              <span className="grid size-8 place-items-center rounded-full bg-brand-700 text-xs font-bold text-white">{post.author.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
-              <span dir="ltr"><span className="font-semibold text-ink">{post.author.name}</span>{post.author.title && <span>, {post.author.title}</span>}</span>
-            </span>
+            {/* Featured articles carry the author's name; every other category shows only the date. */}
+            {isFeature && (
+              <span className="inline-flex items-center gap-2">
+                <span className="grid size-8 place-items-center rounded-full bg-brand-700 text-xs font-bold text-white">{post.author.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
+                <span dir="ltr" className="font-semibold text-ink">{post.author.name}</span>
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5"><CalendarDays className="size-4" /> <bdi>{date}</bdi></span>
-            <span className="inline-flex items-center gap-1.5"><Clock className="size-4" /> <bdi>{readingTime(body)} {T("min read")}</bdi></span>
+            {isFeature && <span className="inline-flex items-center gap-1.5"><Clock className="size-4" /> <bdi>{readingTime(body)} {T("min read")}</bdi></span>}
           </div>
         </div>
       </header>
