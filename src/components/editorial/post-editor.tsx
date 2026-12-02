@@ -2,7 +2,7 @@
 import { useActionState, useState } from "react";
 import { Send, Save, Globe, CalendarClock, Undo2, Archive, ImagePlus, X, MessageSquareWarning, ExternalLink } from "lucide-react";
 import { savePost, type EState } from "@/app/actions/editorial";
-import { POST_CATEGORIES } from "@/lib/constants";
+import { EDITORIAL_BYLINE, POST_CATEGORIES } from "@/lib/constants";
 import { Card, Field, Input, Notice, Select, Textarea, Checkbox, StatusBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { MarkdownEditor } from "@/components/markdown-editor";
@@ -11,16 +11,23 @@ import { cn, slugify } from "@/lib/utils";
 export type EditorPost = {
   id?: string; title: string; titleDv: string | null; slug: string; excerpt: string | null; excerptDv: string | null;
   body: string; bodyDv: string | null; coverImage: string | null; category: string; tags: string | null;
-  status: string; visibility: string; featured: boolean; publishAt: string | null; reviewNote: string | null; authorName?: string;
+  status: string; visibility: string; featured: boolean; publishAt: string | null; reviewNote: string | null; authorName?: string; authorId: string; hideAuthor: boolean;
 };
 
-export function PostEditor({ post, canPublish, media, savedMsg }: { post: EditorPost; canPublish: boolean; media: { url: string; alt: string | null }[]; savedMsg?: string }) {
+export function PostEditor({ post, canPublish, media, savedMsg, authors = [] }: { post: EditorPost; canPublish: boolean; authors?: { id: string; name: string; title: string | null }[]; media: { url: string; alt: string | null }[]; savedMsg?: string }) {
   const [state, action] = useActionState<EState, FormData>(savePost, savedMsg ? { ok: true, message: savedMsg } : {});
   const [lang, setLang] = useState<"en" | "dv">("en");
   const [title, setTitle] = useState(post.title);
   const [slug, setSlug] = useState(post.slug);
   const [slugTouched, setSlugTouched] = useState(!!post.id);
   const [cover, setCover] = useState(post.coverImage ?? "");
+  const [byline, setByline] = useState(post.hideAuthor ? EDITORIAL_BYLINE : post.authorId);
+  // React resets the form after each save, which would put the dropdowns back to their first values (and the
+  // next save would undo the change): remount them on every result so they keep the current choice.
+  const [seen, setSeen] = useState({ state, saves: 0 });
+  if (seen.state !== state) setSeen({ state, saves: seen.saves + 1 });
+  const [category, setCategory] = useState(post.category);
+  const [visibility, setVisibility] = useState(post.visibility);
   const [picker, setPicker] = useState(false);
   const live = post.status === "PUBLISHED" || post.status === "SCHEDULED";
   const locked = live && !canPublish;
@@ -89,10 +96,19 @@ export function PostEditor({ post, canPublish, media, savedMsg }: { post: Editor
 
         <Card className="space-y-4 p-4">
           <Field label="Section">
-            <Select name="category" defaultValue={post.category}>{POST_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>
+            <Select key={seen.saves} name="category" defaultValue={category} onChange={(e) => setCategory(e.target.value)}>{POST_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>
           </Field>
+          {canPublish && (
+            <Field label="Author shown" hint="Only featured articles show a name. Choose Editorial to keep the author's name off the website.">
+              <input type="hidden" name="byline" value={byline} />
+              <Select key={seen.saves} defaultValue={byline} onChange={(e) => setByline(e.target.value)} aria-label="Author shown">
+                <option value={EDITORIAL_BYLINE}>Editorial (name not shown)</option>
+                {authors.map((a) => <option key={a.id} value={a.id}>{a.name}{a.title ? ` (${a.title})` : ""}</option>)}
+              </Select>
+            </Field>
+          )}
           <Field label="Who can read it?">
-            <Select name="visibility" defaultValue={post.visibility}>
+            <Select key={seen.saves} name="visibility" defaultValue={visibility} onChange={(e) => setVisibility(e.target.value)}>
               <option value="PUBLIC">Everyone (public)</option>
               <option value="MEMBERS">Members only</option>
             </Select>

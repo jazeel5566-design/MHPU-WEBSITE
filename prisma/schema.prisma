@@ -161,6 +161,7 @@ model Post {
 
   authorId   String
   author     User    @relation("PostAuthor", fields: [authorId], references: [id])
+  hideAuthor Boolean @default(false) // byline shows "Editorial" instead of the author's name
   reviewerId String?
   reviewer   User?   @relation("PostReviewer", fields: [reviewerId], references: [id])
 }

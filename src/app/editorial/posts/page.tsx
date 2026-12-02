@@ -66,7 +66,7 @@ export default async function PostsList({ searchParams }: { searchParams: Promis
                   <Td className="max-w-md"><Link href={`/editorial/posts/${p.id}`} className="font-semibold hover:text-brand-700">{p.title || p.titleDv}</Link>
                     <div className="mt-0.5 flex gap-1">{p.visibility === "MEMBERS" && <Badge tone="violet">Members</Badge>}{p.featured && <Badge tone="coral">Featured</Badge>}{p.titleDv && <Badge tone="blue">ދިވެހި</Badge>}</div></Td>
                   <Td className="text-muted">{labelOf(POST_CATEGORIES, p.category)}</Td>
-                  <Td className="text-muted">{p.author.name}</Td>
+                  <Td className="text-muted">{p.author.name}{p.hideAuthor && <div className="text-xs">Shown as Editorial</div>}</Td>
                   <Td><StatusBadge status={p.status} /></Td>
                   <Td className="whitespace-nowrap text-muted">{timeAgo(p.updatedAt)}</Td>
                 </tr>
