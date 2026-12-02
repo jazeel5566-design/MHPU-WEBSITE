@@ -9,6 +9,7 @@ import { slugify, str, optStr } from "@/lib/utils";
 import { saveImage, saveDocument } from "@/lib/storage";
 import { getPhotoStories, savePhotoStories } from "@/lib/photo-stories";
 import { importLegacyPosts } from "@/lib/legacy-news";
+import { EDITORIAL_BYLINE } from "@/lib/constants";
 
 export type EState = { ok?: boolean; error?: string; message?: string };
 
@@ -69,6 +70,17 @@ export async function savePost(_: EState, fd: FormData): Promise<EState> {
   if (existing && !canPublish(user.role) && ["PUBLISHED", "SCHEDULED"].includes(existing.status)) return { error: "This article is live. Ask an editor to make changes." };
   if (["publish", "schedule", "unpublish", "archive", "return"].includes(intent) && !canPublish(user.role)) return { error: "Only editors can publish." };
 
+  // Byline: editors can credit another staff account, or "Editorial" to keep the name off the site
+  // (the real author stays on record). Authors can't change it.
+  const byline = canPublish(user.role) ? optStr(fd, "byline") : null;
+  let credit: { authorId?: string; hideAuthor?: boolean } = {};
+  if (byline === EDITORIAL_BYLINE) credit = { hideAuthor: true };
+  else if (byline) {
+    const staff = byline === existing?.authorId || await db.user.findFirst({ where: { id: byline, role: { not: "MEMBER" } }, select: { id: true } });
+    if (!staff) return { error: "Choose an author from the list." };
+    credit = { authorId: byline, hideAuthor: false };
+  }
+
   const publishAtRaw = str(fd, "publishAt");
   const publishAt = publishAtRaw ? new Date(publishAtRaw) : null;
   if (intent === "schedule" && (!publishAt || publishAt <= new Date())) return { error: "Choose a future date and time to schedule." };
@@ -108,8 +120,8 @@ export async function savePost(_: EState, fd: FormData): Promise<EState> {
   };
 
   const post = existing
-    ? await db.post.update({ where: { id: existing.id }, data })
-    : await db.post.create({ data: { ...data, authorId: user.id } });
+    ? await db.post.update({ where: { id: existing.id }, data: { ...data, ...credit } })
+    : await db.post.create({ data: { ...data, authorId: user.id, ...credit } });
 
   await audit(user.id, `post_${intent}`, "Post", post.id, post.title || post.titleDv || post.slug);
   revalidateContent();

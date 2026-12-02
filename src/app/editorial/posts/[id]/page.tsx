@@ -23,6 +23,7 @@ export default async function EditPost({ params, searchParams }: { params: Promi
   const canPublish = user.role !== "AUTHOR";
   if (!canPublish && post.authorId !== user.id) notFound();
   const media = await db.media.findMany({ orderBy: { createdAt: "desc" }, take: 60, select: { url: true, alt: true } });
+  const authors = canPublish ? await db.user.findMany({ where: { OR: [{ role: { not: "MEMBER" } }, { id: post.authorId }] }, orderBy: { name: "asc" }, select: { id: true, name: true, title: true } }) : [];
   const canDelete = canPublish || (post.authorId === user.id && post.status === "DRAFT");
 
   return (
@@ -36,7 +37,7 @@ export default async function EditPost({ params, searchParams }: { params: Promi
           </form>
         )}
       </div>
-      <PostEditor canPublish={canPublish} media={media} savedMsg={sp.saved ? SAVED[sp.saved] : undefined}
+      <PostEditor canPublish={canPublish} media={media} authors={authors} savedMsg={sp.saved ? SAVED[sp.saved] : undefined}
         post={{ ...post, publishAt: toLocalInput(post.publishAt), authorName: post.author.name }} />
     </div>
   );

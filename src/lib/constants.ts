@@ -143,6 +143,9 @@ export const JOIN_CATEGORIES = [
 ];
 
 export const POST_STATUSES = ["DRAFT", "IN_REVIEW", "SCHEDULED", "PUBLISHED", "ARCHIVED"] as const;
+/** Byline choice that shows "Editorial" instead of the author's name. */
+export const EDITORIAL_BYLINE = "editorial";
+
 export const POST_CATEGORIES = [
   { id: "NEWS", label: "News" },
   { id: "PRESS_RELEASE", label: "Press release" },

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarDays, Clock, LifeBuoy, Lock, UserPlus } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Clock, LifeBuoy, Lock, PenLine, UserPlus } from "lucide-react";
 import { postIn } from "@/lib/post-lang";
 import { db } from "@/lib/db";
 import { getLang, getT } from "@/lib/i18n";
@@ -77,8 +77,8 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             {/* Featured articles carry the author's name; every other category shows only the date. */}
             {isFeature && (
               <span className="inline-flex items-center gap-2">
-                <span className="grid size-8 place-items-center rounded-full bg-brand-700 text-xs font-bold text-white">{post.author.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
-                <span dir="ltr" className="font-semibold text-ink">{post.author.name}</span>
+                <span className="grid size-8 place-items-center rounded-full bg-brand-700 text-xs font-bold text-white">{post.hideAuthor ? <PenLine className="size-4" /> : post.author.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
+                <bdi className="font-semibold text-ink">{post.hideAuthor ? T("Editorial") : post.author.name}</bdi>
               </span>
             )}
             <span className="inline-flex items-center gap-1.5"><CalendarDays className="size-4" /> <bdi>{date}</bdi></span>
