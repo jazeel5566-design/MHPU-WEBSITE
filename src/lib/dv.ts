@@ -367,7 +367,7 @@ export const DV: Record<string, string> = {
   "Press release": "ނޫސްބަޔާން",
   "Statement": "ބަޔާން",
   "Member notice": "މެމްބަރުންނަށް ނޯޓިސް",
-  "Feature story": "ފީޗާ ލިޔުން",
+  "Featured articles": "ފީޗާ ލިޔުންތައް",
   "All news": "ހުރިހާ ޚަބަރެއް",
   "This update is for MHPU members": "މި ޚަބަރަކީ MHPU ގެ މެމްބަރުންނަށް ހާއްސަ ޚަބަރެއް",
   "Log in to read the full notice, or join today to get member updates.": "ފުރިހަމަ ނޯޓިސް ކިޔުމަށް ލޮގިން ކުރައްވާ، ނުވަތަ މެމްބަރުންގެ ޚަބަރު ލިބިވަޑައިގަތުމަށް މިއަދުވެސް މެމްބަރުވެލައްވާ.",
