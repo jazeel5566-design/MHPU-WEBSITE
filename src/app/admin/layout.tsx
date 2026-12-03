@@ -1,6 +1,6 @@
-import { LayoutDashboard, UserPlus, Users, LifeBuoy, Vote, Building2, ShieldCheck, Inbox, Settings, History, KeyRound, Images, Landmark, ToggleRight, MessageSquareText, CreditCard, BarChart3 } from "lucide-react";
+import { LayoutDashboard, UserPlus, ReceiptText, Users, LifeBuoy, Vote, Building2, ShieldCheck, Inbox, Settings, History, KeyRound, Images, Landmark, ToggleRight, MessageSquareText, CreditCard, BarChart3 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
-import { APPLICATION_APPROVERS, SITE_PHOTO_EDITORS } from "@/lib/constants";
+import { APPLICATION_APPROVERS, DUES_APPROVERS, SITE_PHOTO_EDITORS } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { PortalShell, portalSwitcher, type NavItem } from "@/components/portal-shell";
 
@@ -9,10 +9,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const isAdmin = user.role === "ADMIN";
   const isTreasurer = user.role === "TREASURER";
   const canApprove = (APPLICATION_APPROVERS as readonly string[]).includes(user.role);
-  const [apps, openCases, msgs] = await Promise.all([
+  const canApproveDues = (DUES_APPROVERS as readonly string[]).includes(user.role);
+  const [apps, openCases, msgs, duesWaiting] = await Promise.all([
     db.application.count({ where: { status: "PENDING" } }),
     db.case.count({ where: { status: "OPEN" } }),
     db.contactMessage.count({ where: { handled: false } }),
+    canApproveDues ? db.duesSubmission.count({ where: { status: "PENDING" } }) : 0,
   ]);
   const finance: NavItem[] = isAdmin || isTreasurer ? [
     { href: "/admin/finance", label: "Financial reports", icon: BarChart3 },
@@ -20,6 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ] : [];
   const membership: NavItem[] = [
     ...(canApprove ? [{ href: "/admin/applications", label: "Applications", icon: UserPlus, badge: apps }] : []),
+    ...(canApproveDues ? [{ href: "/admin/dues", label: "Dues approvals", icon: ReceiptText, badge: duesWaiting }] : []),
     { href: "/admin/members", label: "Members", icon: Users },
     ...(!isTreasurer ? [{ href: "/admin/cases", label: "Casework", icon: LifeBuoy, badge: openCases }] : []),
   ];

@@ -40,6 +40,7 @@ model User {
   auditLogs     AuditLog[]
   media         Media[]
   columns       Column[]      @relation("ColumnWriters")
+  duesReviews   DuesSubmission[] @relation("DuesReviewer")
 }
 
 model Affiliate {
@@ -109,6 +110,7 @@ model Member {
   smsMessages    SmsMessage[]
 
   @@unique([affiliateId, unionMemberNo])
+  duesSubmissions DuesSubmission[]
 }
 
 model Application {
@@ -505,6 +507,31 @@ model ElectionVote {
 }
 
 // ─── Online dues payments ───────────────────────────────────────────
+
+/// A dues payment waiting for approval: a bank-transfer slip uploaded by the member, or a
+/// card payment confirmed by the gateway. Dues are only extended when a Treasurer, General
+/// Secretary or Admin approves it (that creates the Payment).
+model DuesSubmission {
+  id           String    @id @default(cuid())
+  memberId     String
+  member       Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  months       Int
+  amount       Float // MVR
+  method       String // BANK_TRANSFER | CARD | TEST
+  slipFile     String? // private file (bank-transfer slip), served by /api/dues-slips/[id]
+  reference    String? // member's transfer reference, or the gateway transaction id
+  intentId     String?   @unique // card payments: the PaymentIntent it came from
+  status       String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  reviewNote   String?
+  reviewedById String?
+  reviewedBy   User?     @relation("DuesReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  paymentId    String?
+  createdAt    DateTime  @default(now())
+
+  @@index([status])
+  @@index([memberId])
+}
 
 model PaymentIntent {
   id          String    @id @default(uuid())

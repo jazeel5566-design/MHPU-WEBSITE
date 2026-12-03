@@ -108,7 +108,7 @@ export async function runAutopay(siteUrl: string) {
       const r = await chargeSavedCard(intent, m.autopayToken);
       if (r === "PAID") {
         await markIntentPaid(intent.id, provider === "TEST" ? "TEST" : "CARD");
-        await sendSms({ to: m.phone, kind: "PAYMENT_RECEIPT", memberId: m.id, body: `MHPU: Your automatic dues payment of MVR ${intent.amount} (${intent.months} month${intent.months > 1 ? "s" : ""}) was successful. Thank you!` });
+        await sendSms({ to: m.phone, kind: "PAYMENT_RECEIPT", memberId: m.id, body: `MHPU: Your automatic dues payment of MVR ${intent.amount} (${intent.months} month${intent.months > 1 ? "s" : ""}) was successful. Your dues update once it is approved. Thank you!` });
         charged++;
         continue;
       }

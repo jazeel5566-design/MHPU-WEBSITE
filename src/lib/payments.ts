@@ -1,7 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "./db";
-import { duesBase, duesCollection, statusAfterPayment } from "./dues";
 
 /*
  * Online dues payments.
@@ -75,18 +74,18 @@ export async function checkWithProvider(intent: { provider: string; providerRef:
   }
 }
 
-/** Record a confirmed payment exactly once: Payment row + extend dues. */
+/**
+ * The gateway confirmed a payment: mark it paid exactly once and send it for approval
+ * (Dues approvals). Dues are only extended when a Treasurer, General Secretary or Admin approves it.
+ */
 export async function markIntentPaid(intentId: string, method: string) {
   return db.$transaction(async (tx) => {
-    const intent = await tx.paymentIntent.findUnique({ where: { id: intentId }, include: { member: true } });
+    const intent = await tx.paymentIntent.findUnique({ where: { id: intentId } });
     if (!intent || intent.status === "PAID") return intent;
-    const base = duesBase(intent.member.duesPaidUntil, (await duesCollection()).start);
-    base.setMonth(base.getMonth() + intent.months);
-    const payment = await tx.payment.create({
-      data: { memberId: intent.memberId, amount: intent.amount, period: `${intent.months} month${intent.months > 1 ? "s" : ""} (online)`, method, reference: intent.providerRef ?? intent.id },
+    await tx.duesSubmission.create({
+      data: { memberId: intent.memberId, months: intent.months, amount: intent.amount, method, reference: intent.providerRef ?? intent.id, intentId: intent.id },
     });
-    await tx.member.update({ where: { id: intent.memberId }, data: { duesPaidUntil: base, status: statusAfterPayment(intent.member.status) } });
-    return tx.paymentIntent.update({ where: { id: intent.id }, data: { status: "PAID", paidAt: new Date(), paymentId: payment.id } });
+    return tx.paymentIntent.update({ where: { id: intent.id }, data: { status: "PAID", paidAt: new Date() } });
   });
 }
 

@@ -9,7 +9,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  *  - Supabase Storage (production): used when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set.
  *      bucket "media"        public   — images used in articles
  *      bucket "resources"    private  — documents (incl. members-only), streamed by /api/resources/[id]
- *      bucket "applications" private  — applicants' ID copies & signatures, ADMIN-only via /api/applications/[id]/[kind]
+ *      bucket "applications" private  — applicants' ID copies & signatures (/api/applications/[id]/[kind]) and dues slips (/api/dues-slips/[id])
  *  - Local disk (development): public/uploads, storage/resources, storage/applications.
  *
  * Note: Vercel limits request bodies to ~4.5 MB, so uploads are capped at 4 MB on
@@ -166,6 +166,17 @@ export async function saveSignature(dataUrl: string) {
   if (buf.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error("Invalid signature image.");
   const name = safeName("signature", ".png");
   await put("applications", name, buf, "image/png");
+  return name;
+}
+
+/** Dues transfer slip (private; approvers and the member only, via /api/dues-slips/[id]). */
+export async function saveDuesSlip(file: File) {
+  if (file.size > MAX_UPLOAD) throw new Error("The slip is larger than 4 MB. Please upload a smaller photo or PDF.");
+  const buf = Buffer.from(await file.arrayBuffer());
+  let t;
+  try { t = verifyContent(buf, file.type, ID_DOC_TYPES); } catch { throw new Error("Upload the slip as a photo (JPG/PNG) or PDF."); }
+  const name = safeName("slip", t.ext);
+  await put("applications", name, buf, t.mime);
   return name;
 }
 

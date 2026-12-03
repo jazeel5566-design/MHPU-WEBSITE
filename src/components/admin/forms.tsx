@@ -233,8 +233,16 @@ export function SettingsForm({ s, env }: { s: Settings; env: { bml: boolean; bml
         <div className="grid gap-4 sm:grid-cols-2">
           <F k="hotline" label="Help line" /><F k="whatsapp" label="WhatsApp / Viber" />
           <F k="email" label="Email" /><F k="address" label="Address" />
-          <F k="bankDetails" label="Bank details for dues (shown in member portal)" hint="e.g. Bank of Maldives · Acc. 7730-xxxxxx-001 · MHPU" />
           <F k="facebook" label="Facebook URL" /><F k="instagram" label="Instagram URL" /><F k="x" label="X URL" />
+        </div>
+      </section>
+      <section className="space-y-4 rounded-2xl border border-line p-5">
+        <h2 className="font-bold">Dues by bank transfer</h2>
+        <p className="text-sm text-muted">Shown to members on Dues &amp; payments, with a button to copy the account number. Members then upload their transfer slip for approval.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <F k="bankName" label="Bank" /><F k="bankAccountName" label="Account name" hint="e.g. Maldives Health Professionals Union" />
+          <F k="bankAccountNumber" label="Account number (MVR)" hint="e.g. 7730000000001" />
+          <F k="bankDetails" label="Extra instructions (optional)" hint="e.g. Use your membership number as the transfer remark." />
         </div>
       </section>
       <section id="integrations" className="scroll-mt-24 space-y-4 rounded-2xl border border-line p-5">
