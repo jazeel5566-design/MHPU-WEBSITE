@@ -37,6 +37,8 @@ export async function requireRole(roles: Role[], next = "/") {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
   if (!roles.includes(user.role as Role)) redirect("/login?denied=1");
+  // Still on a temporary password (new account or reset by an admin): choose a new one first.
+  if (user.mustChangePassword) redirect(`/login/new-password?next=${encodeURIComponent(next)}`);
   // Staff signed in before two-factor became required: set it up before going on.
   if (needsTwoFactorSetup(user) && twoFactorEnforced()) redirect("/login/two-factor/setup");
   return user;

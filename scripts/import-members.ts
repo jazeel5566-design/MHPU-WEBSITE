@@ -229,7 +229,7 @@ async function main() {
     const pw = linkStaff ? null : tempPassword();
     const notes = [`Imported from the member register on ${TODAY}.`, ...r.extraNotes].join("\n");
     await db.$transaction(async (tx) => {
-      const user = linkStaff ?? (await tx.user.create({ data: { email: loginEmail, name: r.fullName, role: "MEMBER", passwordHash: await bcrypt.hash(pw!, 10) } }));
+      const user = linkStaff ?? (await tx.user.create({ data: { email: loginEmail, name: r.fullName, role: "MEMBER", passwordHash: await bcrypt.hash(pw!, 10), mustChangePassword: true } }));
       await tx.member.create({
         data: {
           membershipNo: r.membershipNo, fullName: r.fullName, idNumber: r.idNumber, nationality: r.nationality, address: r.address,

@@ -25,6 +25,7 @@ model User {
   active       Boolean   @default(true)
   lastLoginAt  DateTime?
   sessionVersion Int     @default(0) // bump to sign out all of this user's sessions
+  mustChangePassword Boolean @default(false) // signed in with a temporary password: choose a new one before going on
   // Two-factor sign-in (staff). Secret is encrypted (lib/two-factor.ts); enabled once confirmed with a code.
   totpSecret     String?
   totpEnabledAt  DateTime?

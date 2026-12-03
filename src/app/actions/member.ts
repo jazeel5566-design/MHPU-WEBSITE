@@ -47,7 +47,7 @@ export async function changePassword(_: MState, fd: FormData): Promise<MState> {
   if (next.length < MIN_PASSWORD_LENGTH) return { error: `New password must be at least ${MIN_PASSWORD_LENGTH} characters.` };
   if (next !== str(fd, "confirm")) return { error: "New passwords don't match." };
   if (!(await bcrypt.compare(current, user.passwordHash))) return { error: "Current password is incorrect." };
-  const updated = await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 10), sessionVersion: { increment: 1 } } });
+  const updated = await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 10), sessionVersion: { increment: 1 }, mustChangePassword: false } });
   const { createSession } = await import("@/lib/auth");
   await createSession(updated);
   await audit(user.id, "change_password", "User", user.id);
