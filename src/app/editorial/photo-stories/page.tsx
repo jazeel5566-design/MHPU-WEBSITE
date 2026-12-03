@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus, Images } from "lucide-react";
 import { requireRole } from "@/lib/auth";
+import { PHOTO_STORY_EDITORS } from "@/lib/constants";
 import { getPhotoStories, galleryOf } from "@/lib/photo-stories";
 import { formatDate } from "@/lib/utils";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader, Table, Td, Th } from "@/components/ui";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Photo stories" };
 
 export default async function PhotoStoriesAdmin() {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"], "/editorial");
+  await requireRole([...PHOTO_STORY_EDITORS], "/editorial");
   const list = await getPhotoStories();
   return (
     <div>

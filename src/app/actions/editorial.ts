@@ -9,7 +9,7 @@ import { slugify, str, optStr } from "@/lib/utils";
 import { saveImage, saveDocument } from "@/lib/storage";
 import { getPhotoStories, savePhotoStories } from "@/lib/photo-stories";
 import { importLegacyPosts } from "@/lib/legacy-news";
-import { COLUMN_CATEGORY, COLUMN_PREFIX, EDITORIAL_BYLINE, PORTAL_ACCESS, POST_CATEGORIES } from "@/lib/constants";
+import { COLUMN_CATEGORY, COLUMN_PREFIX, EDITORIAL_BYLINE, PHOTO_STORY_EDITORS, PORTAL_ACCESS, POST_CATEGORIES } from "@/lib/constants";
 
 export type EState = { ok?: boolean; error?: string; message?: string };
 
@@ -358,7 +358,7 @@ export async function deleteResource(fd: FormData) {
 
 /** Upload one photo for a story (the browser sends them one at a time, already shrunk). */
 export async function uploadStoryPhoto(fd: FormData): Promise<{ url?: string; error?: string }> {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireRole([...PHOTO_STORY_EDITORS], "/editorial");
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo." };
   try {
@@ -371,7 +371,7 @@ export async function uploadStoryPhoto(fd: FormData): Promise<{ url?: string; er
 }
 
 export async function savePhotoStory(_: EState, fd: FormData): Promise<EState> {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireRole([...PHOTO_STORY_EDITORS], "/editorial");
   const id = optStr(fd, "id");
   const title = str(fd, "title");
   const date = str(fd, "date");
@@ -397,7 +397,7 @@ export async function savePhotoStory(_: EState, fd: FormData): Promise<EState> {
 }
 
 export async function deletePhotoStory(fd: FormData) {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireRole([...PHOTO_STORY_EDITORS], "/editorial");
   const id = str(fd, "id");
   await savePhotoStories((await getPhotoStories()).filter((s) => s.id !== id));
   await audit(user.id, "photo_story_delete", "PhotoStory", id);

@@ -4,7 +4,16 @@ import { db } from "@/lib/db";
 import { PortalShell, portalSwitcher } from "@/components/portal-shell";
 
 export default async function EditorialLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"], "/editorial");
+  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR", "TREASURER"], "/editorial");
+  // The Treasurer comes here only for the photo gallery (Photo stories).
+  if (user.role === "TREASURER") {
+    return (
+      <PortalShell portal="editorial" user={user} switcher={portalSwitcher(user.role, "/editorial", !!user.member)}
+        groups={[{ items: [{ href: "/editorial/photo-stories", label: "Photo stories", icon: Camera }] }]}>
+        {children}
+      </PortalShell>
+    );
+  }
   const pub = user.role !== "AUTHOR";
   const inReview = pub ? await db.post.count({ where: { status: "IN_REVIEW" } }) : 0;
   return (

@@ -22,6 +22,11 @@ export const ROLE_LABELS: Record<Role, string> = {
   MEMBER: "Member",
 };
 
+/** The Treasurer also looks after the website's photos and the member register. */
+export const MEMBER_EDITORS = ["ADMIN", "TREASURER"] as const; // correct member records, mark them reviewed
+export const SITE_PHOTO_EDITORS = ["ADMIN", "TREASURER"] as const; // hero and page photos (Admin → Site photos)
+export const PHOTO_STORY_EDITORS = ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "TREASURER"] as const; // the photo gallery
+
 /** Which roles may enter each portal. */
 export const PORTAL_ACCESS = {
   admin: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"] as Role[],

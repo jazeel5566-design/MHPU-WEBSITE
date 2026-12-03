@@ -97,7 +97,7 @@ export async function PortalShell({ portal, groups: allGroups, user, children, s
 export function portalSwitcher(role: string, current: string, hasMember = false) {
   const all = [
     { href: "/admin", label: "Admin", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"] },
-    { href: "/editorial", label: "Editorial", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"] },
+    { href: "/editorial", label: "Editorial", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR", "TREASURER"] },
     { href: "/members", label: "My membership", roles: hasMember ? [role] : [] },
     { href: "/", label: "Public website", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "TREASURER", "EDITOR", "AUTHOR", "CASEWORKER", "MEMBER"] },
   ];
