@@ -261,7 +261,7 @@ export const DV: Record<string, string> = {
   "Your employer should not hold your passport against your will.": "ތިޔަބޭފުޅާގެ އިޚްތިޔާރާ ޚިލާފަށް ވަޒީފާދޭ ފަރާތުން ޕާސްޕޯޓް ހިފަހައްޓައިގެން ނުވާނެ.",
   "MHPU represents expatriate members equally — open a case in English and we'll respond.": "MHPU އިން ބިދޭސީ މެމްބަރުން ތަމްސީލުކުރަނީ އެއްވަރަކަށް — އިނގިރޭސިން މައްސަލަ ހުށަހަޅުއްވައިފިނަމަ އަޅުގަނޑުމެން ޖަވާބުދޭނަން.",
   "Not a member yet?": "އަދި މެމްބަރެއް ނޫންތޯ؟",
-  "Join today for full representation. Problems that began before you joined may not be covered, so it pays to join early.": "ފުރިހަމަ ތަމްސީލަކަށް މިއަދުވެސް މެމްބަރުވެލައްވާ. މެމްބަރުވުމުގެ ކުރިން ފެށުނު މައްސަލަތައް ނުހިމެނިދާނެތީ އަވަހަށް މެމްބަރުވުން ރަނގަޅު.",
+  "Join today for full representation. We'll also help with problems that began before you joined.": "ފުރިހަމަ ތަމްސީލަކަށް މިއަދުވެސް މެމްބަރުވެލައްވާ. މެމްބަރުވުމުގެ ކުރިން ފެށުނު މައްސަލަތަކުގައިވެސް އަޅުގަނޑުމެން އެހީތެރިވާނަމެވެ.",
 
   // ── Join ──
   "Join": "މެމްބަރުވުން",

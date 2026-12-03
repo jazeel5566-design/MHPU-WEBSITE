@@ -61,7 +61,7 @@ export default async function GetHelpPage() {
           ))}
           <Card className="bg-brand-50 p-7">
             <h2 className="text-xl font-bold">{T("Not a member yet?")}</h2>
-            <p className="mt-2 text-muted">{T("Join today for full representation. Problems that began before you joined may not be covered, so it pays to join early.")}</p>
+            <p className="mt-2 text-muted">{T("Join today for full representation. We'll also help with problems that began before you joined.")}</p>
             <ul className="mt-4 space-y-2 text-sm">
               {["Confidential advice from trained organisers", "Representation at hearings and meetings", "Collective action when many colleagues are affected"].map((x) => <li key={x} className="flex gap-2"><CheckCircle2 className="size-5 text-brand-600" />{T(x)}</li>)}
             </ul>
