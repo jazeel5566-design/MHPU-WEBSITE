@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { getLang } from "@/lib/i18n";
 import { a11yBootScript } from "@/components/a11y-bar";
 import { LangProvider } from "@/components/lang-provider";
+import { SiteAnalytics } from "@/components/site-analytics";
 import { tr } from "@/lib/dv";
 import "./globals.css";
 
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {tr(lang, "Skip to content")}
         </a>
         <LangProvider lang={lang}>{children}</LangProvider>
+        <SiteAnalytics />
       </body>
     </html>
   );
