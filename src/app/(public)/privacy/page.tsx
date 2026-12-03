@@ -15,6 +15,8 @@ export default async function PrivacyPage() {
         <p>{T("To administer your membership, represent you at work, run democratic ballots, and keep you informed. We never sell your data.")}</p>
         <h2>{T("Who can see it")}</h2>
         <p>{T("Only authorised MHPU staff and officers, on a need-to-know basis. Casework is confidential and is only shared with your employer with your consent.")}</p>
+        <h2>{T("Website visits")}</h2>
+        <p>{T("We count visits to the public website (pages viewed, country, type of device and the site that linked here) with Vercel Web Analytics. It uses no cookies and does not identify you. The member and staff portals are not counted.")}</p>
         <h2>{T("Your rights")}</h2>
         <p>{T("You can view and update your details in the member portal, and ask us to correct or delete information by contacting the membership office.")}</p>
       </div>

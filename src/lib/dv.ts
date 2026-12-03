@@ -374,6 +374,8 @@ export const DV: Record<string, string> = {
   "Writers": "ލިޔުންތެރިން",
   "No articles in this column yet.": "މި ކޮލަމްގައި އަދި އެއްވެސް ލިޔުމެއް ނެތް.",
   "What did you think of this article?": "މި ލިޔުމާ މެދު ތިބާގެ ޚިޔާލަކީ ކޮބާ؟",
+  "Website visits": "ވެބްސައިޓަށް ޒިޔާރަތްކުރުން",
+  "We count visits to the public website (pages viewed, country, type of device and the site that linked here) with Vercel Web Analytics. It uses no cookies and does not identify you. The member and staff portals are not counted.": "ވެބްސައިޓަށް ޒިޔާރަތްކުރާ ޢަދަދު (ބަލާ ޞަފްޙާތައް، ޤައުމު، ޑިވައިސްގެ ބާވަތް، އަދި މި ސައިޓަށް ލިންކުކުރި ސައިޓް) ވަރސެލް ވެބް އެނަލިޓިކްސް މެދުވެރިކޮށް ގުނަމެވެ. މިއަށް ކުކީޒް ބޭނުން ނުކުރާއިރު، ތިބާ ދެނެގަނެވޭކަށް ނެތެވެ. މެމްބަރުންނާއި މުވައްޒަފުންގެ ޕޯޓަލްތައް ނުގުނެއެވެ.",
   "Like": "ލައިކް",
   "Dislike": "ޑިސްލައިކް",
   "Love": "ލޯބި",
