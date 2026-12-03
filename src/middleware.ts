@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { featureForPath, featureOn, offPageFor } from "@/lib/features";
+import { PORTAL_ACCESS } from "@/lib/constants";
 
 // Switched-off features, cached briefly per server instance (the middleware can't query the database).
 let offCache: { at: number; disabled: Set<string> } | null = null;
@@ -19,7 +20,8 @@ async function disabledFeatures(req: NextRequest): Promise<Set<string>> {
 const RULES: [string, string[]][] = [
   ["/admin", ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"]],
   ["/editorial", ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"]],
-  ["/members", ["MEMBER", "ADMIN"]],
+  // Any login linked to a member record, staff included (the page checks the link).
+  ["/members", PORTAL_ACCESS.members],
 ];
 
 /**

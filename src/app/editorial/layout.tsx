@@ -11,7 +11,7 @@ export default async function EditorialLayout({ children }: { children: React.Re
     <PortalShell
       portal="editorial"
       user={user}
-      switcher={portalSwitcher(user.role, "/editorial")}
+      switcher={portalSwitcher(user.role, "/editorial", !!user.member)}
       groups={[
         { items: [
           { href: "/editorial", label: "Overview", icon: LayoutDashboard, exact: true },

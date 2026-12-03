@@ -42,7 +42,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     ] : []),
     { href: "/admin/account", label: "My account", icon: KeyRound },
   ];
-  const switcher = portalSwitcher(user.role, "/admin").filter((s) => s.href !== "/members" || !!user.member);
+  const switcher = portalSwitcher(user.role, "/admin", !!user.member);
   return (
     <PortalShell portal="admin" user={user} switcher={switcher}
       groups={[
