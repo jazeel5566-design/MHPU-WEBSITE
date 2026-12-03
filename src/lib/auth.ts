@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { SESSION_COOKIE, SESSION_MAX_AGE, signSession, verifySession } from "./session";
 import { PORTAL_ACCESS, type Role } from "./constants";
+import { needsTwoFactorSetup, twoFactorEnforced } from "./two-factor-policy";
 
 export async function createSession(user: { id: string; role: string; name: string; sessionVersion?: number }) {
   const token = await signSession({ uid: user.id, role: user.role, name: user.name, sv: user.sessionVersion ?? 0 });
@@ -36,6 +37,8 @@ export async function requireRole(roles: Role[], next = "/") {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
   if (!roles.includes(user.role as Role)) redirect("/login?denied=1");
+  // Staff signed in before two-factor became required: set it up before going on.
+  if (needsTwoFactorSetup(user) && twoFactorEnforced()) redirect("/login/two-factor/setup");
   return user;
 }
 

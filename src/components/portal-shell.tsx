@@ -7,6 +7,8 @@ import { NavLink } from "@/components/nav-link";
 import { MobileNav } from "@/components/mobile-nav";
 import { ROLE_LABELS, type Role } from "@/lib/constants";
 import { features } from "@/lib/features-server";
+import { formatDate } from "@/lib/utils";
+import { needsTwoFactorSetup, TWO_FACTOR_REQUIRED_FROM } from "@/lib/two-factor-policy";
 
 export type NavItem = { href: string; label: string; icon: React.ElementType; exact?: boolean; badge?: number };
 export type NavGroup = { title?: string; items: NavItem[] };
@@ -20,7 +22,7 @@ const ACCENT = {
 export async function PortalShell({ portal, groups: allGroups, user, children, switcher }: {
   portal: keyof typeof ACCENT;
   groups: NavGroup[];
-  user: { name: string; role: string; email: string; title?: string | null };
+  user: { name: string; role: string; email: string; title?: string | null; totpEnabledAt?: Date | null };
   children: React.ReactNode;
   switcher?: { href: string; label: string }[];
 }) {
@@ -87,7 +89,15 @@ export async function PortalShell({ portal, groups: allGroups, user, children, s
       </header>
 
       <main id="main" className="lg:ps-64 print:!ps-0">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">{children}</div>
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+          {needsTwoFactorSetup(user) && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 print:hidden">
+              <span><b>Set up two-factor sign-in.</b> Staff accounts need it from {formatDate(TWO_FACTOR_REQUIRED_FROM)}. It takes about 2 minutes.</span>
+              <Link href="/login/two-factor/setup" className="rounded-full bg-amber-600 px-4 py-1.5 font-semibold text-white hover:bg-amber-700">Set up now</Link>
+            </div>
+          )}
+          {children}
+        </div>
       </main>
     </div>
   );

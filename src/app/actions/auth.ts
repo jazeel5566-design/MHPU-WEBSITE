@@ -8,6 +8,8 @@ import { audit } from "@/lib/audit";
 import { str } from "@/lib/utils";
 import { MIN_PASSWORD_LENGTH, MIN_STAFF_PASSWORD_LENGTH } from "@/lib/constants";
 import { clientIp, hit, isLimited, clearLimit, safePath } from "@/lib/security";
+import { isTrustedDevice, startPending } from "@/lib/two-factor";
+import { isStaffRole, twoFactorEnforced } from "@/lib/two-factor-policy";
 
 // bcrypt hash of a random string, compared against when the account doesn't exist.
 const DUMMY_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8.6U7HYQvTPEwWkFZ6m5H0n5Nq7cYe";
@@ -43,6 +45,19 @@ export async function login(_: LoginState, fd: FormData): Promise<LoginState> {
   }
 
   await clearLimit(acctKey);
+
+  // Staff: second step (code from the authenticator app), unless this computer was remembered.
+  if (isStaffRole(user.role)) {
+    if (user.totpEnabledAt && !(await isTrustedDevice(user))) {
+      await startPending(user, next);
+      redirect("/login/two-factor");
+    }
+    if (!user.totpEnabledAt && twoFactorEnforced()) {
+      await startPending(user, next);
+      redirect("/login/two-factor/setup");
+    }
+  }
+
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await createSession(user);
   await audit(user.id, "login", "User", user.id);

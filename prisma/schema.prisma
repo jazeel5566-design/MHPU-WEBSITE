@@ -25,6 +25,11 @@ model User {
   active       Boolean   @default(true)
   lastLoginAt  DateTime?
   sessionVersion Int     @default(0) // bump to sign out all of this user's sessions
+  // Two-factor sign-in (staff). Secret is encrypted (lib/two-factor.ts); enabled once confirmed with a code.
+  totpSecret     String?
+  totpEnabledAt  DateTime?
+  totpLastStep   Int? // last accepted 30-second step, so a code can't be used twice
+  backupCodes    String[]  @default([]) // SHA-256 hashes of unused one-time backup codes
   createdAt    DateTime  @default(now())
 
   member        Member?
