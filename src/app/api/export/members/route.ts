@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getPortalUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { toCsv } from "@/lib/csv";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getPortalUser();
   if (!user || user.role !== "ADMIN") return new NextResponse("Forbidden", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const members = await db.member.findMany({

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getPortalUser } from "@/lib/auth";
 import { getMembersOnly } from "@/lib/audience-server";
 import { readDocument, mimeFor } from "@/lib/storage";
 import { slugify } from "@/lib/utils";
@@ -13,7 +13,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const membersOnly = await getMembersOnly();
   const forMembers = r.visibility === "MEMBERS" || membersOnly.has(`resource.${r.category}`) || membersOnly.has("page.resources");
   if (forMembers) {
-    const user = await getCurrentUser();
+    const user = await getPortalUser();
     const allowed = user && (user.member?.status === "ACTIVE" || user.role !== "MEMBER");
     if (!allowed) return NextResponse.redirect(new URL("/login?next=/members/documents", req.url));
   }

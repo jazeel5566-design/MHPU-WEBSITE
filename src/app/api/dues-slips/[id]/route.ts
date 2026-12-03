@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getPortalUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { readApplicationFile, mimeFor } from "@/lib/storage";
 import { DUES_APPROVERS } from "@/lib/constants";
 
 /** A dues transfer slip: dues approvers, or the member who uploaded it. Never cached; staff views are audited. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getPortalUser();
   if (!user) return new NextResponse("Forbidden", { status: 403 });
   const { id } = await params;
   const sub = await db.duesSubmission.findUnique({ where: { id }, select: { memberId: true, slipFile: true } });

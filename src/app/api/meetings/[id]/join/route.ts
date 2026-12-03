@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getPortalUser } from "@/lib/auth";
 import { meetingState } from "@/lib/meetings";
 
 /** Members click "Join meeting": we record attendance, then send them to the Google Meet room. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const origin = new URL(req.url).origin;
-  const user = await getCurrentUser();
+  const user = await getPortalUser();
   if (!user) return NextResponse.redirect(new URL(`/login?next=/members/events`, origin));
   const e = await db.event.findUnique({ where: { id } });
   if (!e || !e.published || !e.meetingUrl) return NextResponse.redirect(new URL("/members/events", origin));
