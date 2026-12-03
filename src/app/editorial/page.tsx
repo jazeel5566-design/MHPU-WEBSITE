@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { FileText, ClipboardCheck, CalendarClock, Eye, PenSquare } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getCurrentUser, requireRole } from "@/lib/auth";
 import { timeAgo, formatDateTime } from "@/lib/utils";
 import { ButtonLink, Card, CardHeader, PageHeader, StatCard, StatusBadge, EmptyState } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function EditorialHome() {
+  if ((await getCurrentUser())?.role === "TREASURER") redirect("/editorial/photo-stories"); // the only part they use here
   const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"], "/editorial");
   const pub = user.role !== "AUTHOR";
   const mine = { authorId: user.id };

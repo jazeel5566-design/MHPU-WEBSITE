@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
-import { CASE_TYPES, ROLE_LABELS, labelOf, type Role } from "@/lib/constants";
+import { CASE_TYPES, MEMBER_EDITORS, ROLE_LABELS, labelOf, type Role } from "@/lib/constants";
 import { formatDate, formatDateTime, mvr } from "@/lib/utils";
 import { Card, CardHeader, PageHeader, StatusBadge } from "@/components/ui";
 import { MemberEditForm, PaymentForm, ResetPasswordForm } from "@/components/admin/forms";
@@ -25,6 +25,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
   ]);
   if (!m) notFound();
   const isAdmin = user.role === "ADMIN";
+  const canEdit = (MEMBER_EDITORS as readonly string[]).includes(user.role); // Administrator and Treasurer
   return (
     <div>
       <Link href="/admin/members" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4 rtl:rotate-180" /> Members</Link>
@@ -38,7 +39,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
               <p className="mt-1 text-sm text-amber-900">Some details are missing or may be duplicated. Correct them below, then mark the record as reviewed.</p>
               {m.reviewNote && <ul className="mt-2 list-disc space-y-0.5 ps-5 text-sm text-amber-950">{m.reviewNote.split(/;\s*/).map((x) => <li key={x}>{x}</li>)}</ul>}
             </div>
-            {isAdmin && (
+            {canEdit && (
               <form action={markReviewed}>
                 <input type="hidden" name="id" value={m.id} />
                 <SubmitButton size="sm" confirm="Mark this record as reviewed? It will leave the review list.">Mark as reviewed</SubmitButton>
@@ -49,8 +50,8 @@ export default async function MemberDetail({ params, searchParams }: { params: P
       )}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
-          <Card><CardHeader title="Member details" desc={isAdmin ? undefined : "Read-only for caseworkers"} /><div className="p-5">
-            <MemberEditForm readOnly={!isAdmin} affiliates={affiliates} extraProfessions={await getExtraProfessions()} m={{ ...m, duesPaidUntil: m.duesPaidUntil?.toISOString().slice(0, 10) ?? "", joinedAt: m.joinedAt.toISOString().slice(0, 10), userTitle: m.user?.title ?? null, hasLogin: !!m.user }} />
+          <Card><CardHeader title="Member details" desc={canEdit ? undefined : "Read-only: only the Administrator and Treasurer can edit"} /><div className="p-5">
+            <MemberEditForm readOnly={!canEdit} affiliates={affiliates} extraProfessions={await getExtraProfessions()} m={{ ...m, duesPaidUntil: m.duesPaidUntil?.toISOString().slice(0, 10) ?? "", joinedAt: m.joinedAt.toISOString().slice(0, 10), userTitle: m.user?.title ?? null, hasLogin: !!m.user }} />
           </div></Card>
           <Card>
             <CardHeader title={`Cases (${m.cases.length})`} />
@@ -64,7 +65,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
           <Card>
             <CardHeader title="Contact & identity" />
             <dl className="divide-y divide-line text-sm">
-              {[["Union number", m.unionMemberNo ?? "—"], ["Email", m.email || "—"], ["Phone", m.phone || "—"], ["Address", m.address ?? "—"], ["ID / passport", isAdmin ? m.idNumber : m.idNumber.replace(/.(?=.{3})/g, "•")], ["Nationality", m.nationality], ["Location", [m.island, m.atoll].filter(Boolean).join(", ")], ["Last login", formatDateTime(m.user?.lastLoginAt)], ["Automatic payment", m.autopay ? `On · ${m.autopayMonths} month(s)${m.autopayCardLabel ? ` · ${m.autopayCardLabel}` : " · pay link by SMS"}` : "Off"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3 px-5 py-2.5"><dt className="text-muted">{k}</dt><dd className="break-all text-end font-medium">{v}</dd></div>)}
+              {[["Union number", m.unionMemberNo ?? "—"], ["Email", m.email || "—"], ["Phone", m.phone || "—"], ["Address", m.address ?? "—"], ["ID / passport", canEdit ? m.idNumber : m.idNumber.replace(/.(?=.{3})/g, "•")], ["Nationality", m.nationality], ["Location", [m.island, m.atoll].filter(Boolean).join(", ")], ["Last login", formatDateTime(m.user?.lastLoginAt)], ["Automatic payment", m.autopay ? `On · ${m.autopayMonths} month(s)${m.autopayCardLabel ? ` · ${m.autopayCardLabel}` : " · pay link by SMS"}` : "Off"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3 px-5 py-2.5"><dt className="text-muted">{k}</dt><dd className="break-all text-end font-medium">{v}</dd></div>)}
             </dl>
           </Card>
           {(isAdmin || user.role === "TREASURER") && <Card><CardHeader title="Record a dues payment" /><div className="p-5"><PaymentForm memberId={m.id} dues={Number(s.monthlyDues) || 100} /></div></Card>}

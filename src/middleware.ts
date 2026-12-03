@@ -19,7 +19,7 @@ async function disabledFeatures(req: NextRequest): Promise<Set<string>> {
 
 const RULES: [string, string[]][] = [
   ["/admin", ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"]],
-  ["/editorial", ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"]],
+  ["/editorial", ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR", "TREASURER"]], // Treasurer: Photo stories only (each page checks)
   // Any login linked to a member record, staff included (the page checks the link).
   ["/members", PORTAL_ACCESS.members],
 ];

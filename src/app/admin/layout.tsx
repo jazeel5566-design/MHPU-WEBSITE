@@ -1,6 +1,6 @@
 import { LayoutDashboard, UserPlus, Users, LifeBuoy, Vote, Building2, ShieldCheck, Inbox, Settings, History, KeyRound, Images, Landmark, ToggleRight, MessageSquareText, CreditCard, BarChart3 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
-import { APPLICATION_APPROVERS } from "@/lib/constants";
+import { APPLICATION_APPROVERS, SITE_PHOTO_EDITORS } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { PortalShell, portalSwitcher, type NavItem } from "@/components/portal-shell";
 
@@ -37,9 +37,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/users", label: "Staff & roles", icon: ShieldCheck },
       { href: "/admin/settings", label: "Site settings", icon: Settings },
       { href: "/admin/features", label: "Pages & features", icon: ToggleRight },
-      { href: "/admin/photos", label: "Site photos", icon: Images },
       { href: "/admin/audit", label: "Audit log", icon: History },
     ] : []),
+    ...((SITE_PHOTO_EDITORS as readonly string[]).includes(user.role) ? [{ href: "/admin/photos", label: "Site photos", icon: Images }] : []),
     { href: "/admin/account", label: "My account", icon: KeyRound },
   ];
   const switcher = portalSwitcher(user.role, "/admin", !!user.member);

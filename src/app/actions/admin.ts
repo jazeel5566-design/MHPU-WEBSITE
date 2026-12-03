@@ -9,7 +9,7 @@ import { requireRole } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str, optStr } from "@/lib/utils";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
-import { ROLES, APPLICATION_APPROVERS } from "@/lib/constants";
+import { ROLES, APPLICATION_APPROVERS, MEMBER_EDITORS, SITE_PHOTO_EDITORS } from "@/lib/constants";
 import { removeApplicationFiles, saveImage } from "@/lib/storage";
 import { SITE_PHOTOS, settingKey, type SitePhotoKey } from "@/lib/site-photos";
 import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
@@ -90,17 +90,20 @@ export async function deleteApplication(fd: FormData) {
 // ─── Members ────────────────────────────────────────────────────────
 
 export async function updateMember(_: AState, fd: FormData): Promise<AState> {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireRole([...MEMBER_EDITORS], "/admin");
   const id = str(fd, "id");
-  const m = await db.member.findUnique({ where: { id }, include: { user: { select: { email: true } } } });
+  const m = await db.member.findUnique({ where: { id }, include: { user: { select: { email: true, role: true } } } });
   if (!m) return { error: "Member not found." };
+  // A member whose login is also a staff account: only the Administrator may change that login
+  // (switch it off, change its email or title) through the member record.
+  const touchLogin = !!m.userId && (admin.role === "ADMIN" || m.user?.role === "MEMBER");
   const status = str(fd, "status");
   const paid = str(fd, "duesPaidUntil");
   const joined = str(fd, "joinedAt");
   const email = str(fd, "email").toLowerCase();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "That email address doesn't look right." };
   // Keep the portal login's email in step (members can also sign in with their membership number).
-  const loginEmail = email && m.userId && m.user?.email !== email ? email : null;
+  const loginEmail = email && touchLogin && m.user?.email !== email ? email : null;
   if (loginEmail && (await db.user.findFirst({ where: { email: loginEmail, NOT: { id: m.userId! } } }))) return { error: `Another login already uses ${email}.` };
   const affiliateId = optStr(fd, "affiliateId");
   await db.$transaction(async (tx) => {
@@ -117,7 +120,7 @@ export async function updateMember(_: AState, fd: FormData): Promise<AState> {
         ...(affiliateId !== m.affiliateId ? await unionNumberFor(tx, affiliateId) : {}),
       },
     });
-    if (m.userId) await tx.user.update({ where: { id: m.userId }, data: { active: status !== "SUSPENDED" && status !== "RESIGNED", name: str(fd, "fullName") || m.fullName, title: optStr(fd, "userTitle"), ...(loginEmail ? { email: loginEmail } : {}) } });
+    if (touchLogin) await tx.user.update({ where: { id: m.userId! }, data: { active: status !== "SUSPENDED" && status !== "RESIGNED", name: str(fd, "fullName") || m.fullName, title: optStr(fd, "userTitle"), ...(loginEmail ? { email: loginEmail } : {}) } });
   });
   const changes = [status !== m.status && `status ${m.status} → ${status}`, affiliateId !== m.affiliateId && "workplace union changed"].filter(Boolean).join("; ");
   await audit(admin.id, "member_update", "Member", id, changes || undefined);
@@ -127,7 +130,7 @@ export async function updateMember(_: AState, fd: FormData): Promise<AState> {
 
 /** A staff member has checked and corrected an imported/flagged record. */
 export async function markReviewed(fd: FormData) {
-  const staff = await requireRole([...ADMIN], "/admin");
+  const staff = await requireRole([...MEMBER_EDITORS], "/admin");
   const id = str(fd, "id");
   const m = await db.member.findUnique({ where: { id }, select: { reviewNote: true, notes: true } });
   if (!m) return;
@@ -387,7 +390,7 @@ export type PhotoState = { ok?: boolean; error?: string };
 
 /** Replace one of the site's built-in photos. The upload also goes into the Media library. */
 export async function uploadSitePhoto(_: PhotoState, fd: FormData): Promise<PhotoState> {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireRole([...SITE_PHOTO_EDITORS], "/admin");
   const key = str(fd, "key") as SitePhotoKey;
   if (!(key in SITE_PHOTOS)) return { error: "Unknown photo slot." };
   const file = fd.get("file");
@@ -405,7 +408,7 @@ export async function uploadSitePhoto(_: PhotoState, fd: FormData): Promise<Phot
 }
 
 export async function resetSitePhoto(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireRole([...SITE_PHOTO_EDITORS], "/admin");
   const key = str(fd, "key") as SitePhotoKey;
   if (!(key in SITE_PHOTOS)) return;
   await db.setting.deleteMany({ where: { key: settingKey(key) } });
