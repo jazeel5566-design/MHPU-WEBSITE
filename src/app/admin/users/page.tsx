@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { updateStaff, deleteStaff, linkStaffMember, unlinkStaffMember } from "@/app/actions/admin";
-import { Link2, Trash2, Unlink } from "lucide-react";
+import { Link2, RotateCcw, Trash2, Unlink } from "lucide-react";
+import { resetStaffTwoFactor } from "@/app/actions/two-factor";
 import { ROLE_LABELS, ROLES } from "@/lib/constants";
 import { timeAgo } from "@/lib/utils";
 import { Badge, Card, CardHeader, Input, Notice, PageHeader, Select, Table, Td, Th } from "@/components/ui";
@@ -10,7 +11,7 @@ import { SubmitButton } from "@/components/submit-button";
 
 export const dynamic = "force-dynamic";
 
-export default async function UsersAdmin({ searchParams }: { searchParams: Promise<{ error?: string; deleted?: string; linked?: string; unlinked?: string }> }) {
+export default async function UsersAdmin({ searchParams }: { searchParams: Promise<{ error?: string; deleted?: string; linked?: string; unlinked?: string; reset2fa?: string }> }) {
   const me = await requireRole(["ADMIN"], "/admin");
   const sp = await searchParams;
   const [staff, members] = await Promise.all([
@@ -27,6 +28,7 @@ export default async function UsersAdmin({ searchParams }: { searchParams: Promi
       {sp.deleted && <Notice>Account deleted: {sp.deleted}</Notice>}
       {sp.linked && <Notice>Linked: {sp.linked}. They now open their membership with their staff login (My membership).</Notice>}
       {sp.unlinked && <Notice>Unlinked: {sp.unlinked}.</Notice>}
+      {sp.reset2fa && <Notice>Two-factor reset for {sp.reset2fa}. They set it up again at their next sign-in.</Notice>}
       <Card>
         <CardHeader title="What each role can do" />
         <div className="grid gap-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
@@ -38,7 +40,7 @@ export default async function UsersAdmin({ searchParams }: { searchParams: Promi
       <Card><CardHeader title="Add a staff account" /><div className="p-5"><StaffForm /></div></Card>
       <Card>
         <Table>
-          <thead><tr><Th>Name</Th><Th>Title, role & access</Th><Th>Member record</Th><Th>Last login</Th><Th /></tr></thead>
+          <thead><tr><Th>Name</Th><Th>Title, role & access</Th><Th>Member record</Th><Th>Two-factor</Th><Th>Last login</Th><Th /></tr></thead>
           <tbody>
             {staff.map((u) => (
               <tr key={u.id}>
@@ -77,6 +79,19 @@ export default async function UsersAdmin({ searchParams }: { searchParams: Promi
                       {suggest(u.name) && <div className="w-full text-xs text-muted">Same name as member {suggest(u.name)!.membershipNo}</div>}
                     </form>
                   )}
+                </Td>
+                <Td>
+                  {u.totpEnabledAt ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone="green">On</Badge>
+                      {u.id !== me.id && (
+                        <form action={resetStaffTwoFactor}>
+                          <input type="hidden" name="id" value={u.id} />
+                          <SubmitButton size="sm" variant="ghost" aria-label={`Reset two-factor for ${u.name}`} confirm={`Reset two-factor for ${u.name}? Use this only if they lost their phone and backup codes. They are signed out and set it up again at their next sign-in.`}><RotateCcw className="size-4" /> Reset</SubmitButton>
+                        </form>
+                      )}
+                    </div>
+                  ) : <Badge tone="amber">Not set up</Badge>}
                 </Td>
                 <Td className="text-muted">{u.lastLoginAt ? timeAgo(u.lastLoginAt) : "Never"}</Td>
                 <Td className="text-end">
