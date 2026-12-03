@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { db } from "@/lib/db";
-import { getLang, getT } from "@/lib/i18n";
+import { getLang, getT, pick } from "@/lib/i18n";
 import { guardMembersOnly } from "@/lib/audience-server";
-import { livePosts, liveOrder, postsForLang } from "@/lib/content";
+import { livePosts, liveOrder, postsForLang, withColumn } from "@/lib/content";
 import { POST_CATEGORIES } from "@/lib/constants";
 import { PostCard, PageHero } from "@/components/public/cards";
 import { EmptyState } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { getSitePhotos } from "@/lib/site-photos";
 
-export const metadata = { title: "News & statements" };
+export const metadata = { title: "Newsroom" };
 export const dynamic = "force-dynamic";
 
 export default async function NewsPage({ searchParams }: { searchParams: Promise<{ category?: string; q?: string; page?: string }> }) {
@@ -31,9 +31,11 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       q ? { OR: [{ title: { contains: q, mode: "insensitive" as const } }, { excerpt: { contains: q, mode: "insensitive" as const } }, { body: { contains: q, mode: "insensitive" as const } }] } : {},
     ],
   };
-  const [posts, total] = await Promise.all([
-    db.post.findMany({ where, orderBy: liveOrder, take, skip: (Number(page) - 1) * take }),
+  const [posts, total, columns] = await Promise.all([
+    db.post.findMany({ where, include: withColumn, orderBy: liveOrder, take, skip: (Number(page) - 1) * take }),
     db.post.count({ where }),
+    // Columns with at least one article this visitor can read (a new, empty column stays out of sight).
+    db.column.findMany({ where: { posts: { some: { AND: [livePosts(vis), await postsForLang(lang)] } } }, orderBy: [{ active: "desc" }, { createdAt: "asc" }], select: { slug: true, name: true, nameDv: true } }),
   ]);
   const pages = Math.ceil(total / take);
   const qs = (p: Record<string, string | undefined>) => {
@@ -49,6 +51,13 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           <div className="flex flex-wrap gap-2">
             <Chip href={qs({ category: undefined, page: undefined })} active={!category}>{T("All")}</Chip>
             {POST_CATEGORIES.filter((c) => !a.hiddenNews.includes(c.id)).map((c) => <Chip key={c.id} href={qs({ category: c.id, page: undefined })} active={category === c.id}>{T(c.label)}</Chip>)}
+            {columns.length > 0 && (
+              // Kept together so the label never ends a line on its own.
+              <span className="flex flex-wrap items-center gap-2 sm:ms-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted">{T("Columns")}</span>
+                {columns.map((c) => <Chip key={c.slug} href={`/news/columns/${c.slug}`} active={false}>{pick(lang, c.name, c.nameDv)}</Chip>)}
+              </span>
+            )}
           </div>
           <form className="relative w-full lg:w-80">
             {category && <input type="hidden" name="category" value={category} />}

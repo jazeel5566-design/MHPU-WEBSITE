@@ -2,7 +2,7 @@
 import { useActionState, useState } from "react";
 import { Send, Save, Globe, CalendarClock, Undo2, Archive, ImagePlus, X, MessageSquareWarning, ExternalLink } from "lucide-react";
 import { savePost, type EState } from "@/app/actions/editorial";
-import { EDITORIAL_BYLINE, POST_CATEGORIES } from "@/lib/constants";
+import { COLUMN_CATEGORY, COLUMN_PREFIX, EDITORIAL_BYLINE, POST_CATEGORIES } from "@/lib/constants";
 import { Card, Field, Input, Notice, Select, Textarea, Checkbox, StatusBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { MarkdownEditor } from "@/components/markdown-editor";
@@ -11,10 +11,11 @@ import { cn, slugify } from "@/lib/utils";
 export type EditorPost = {
   id?: string; title: string; titleDv: string | null; slug: string; excerpt: string | null; excerptDv: string | null;
   body: string; bodyDv: string | null; coverImage: string | null; category: string; tags: string | null;
-  status: string; visibility: string; featured: boolean; publishAt: string | null; reviewNote: string | null; authorName?: string; authorId: string; hideAuthor: boolean;
+  status: string; visibility: string; featured: boolean; publishAt: string | null; reviewNote: string | null; authorName?: string; authorId: string; hideAuthor: boolean; columnId: string | null;
 };
 
-export function PostEditor({ post, canPublish, media, savedMsg, authors = [] }: { post: EditorPost; canPublish: boolean; authors?: { id: string; name: string; title: string | null }[]; media: { url: string; alt: string | null }[]; savedMsg?: string }) {
+/** columns: the Newsroom columns this person may file in (plus the article's current one). */
+export function PostEditor({ post, canPublish, media, savedMsg, authors = [], columns = [] }: { post: EditorPost; canPublish: boolean; authors?: { id: string; name: string; title: string | null }[]; columns?: { id: string; name: string; active: boolean }[]; media: { url: string; alt: string | null }[]; savedMsg?: string }) {
   const [state, action] = useActionState<EState, FormData>(savePost, savedMsg ? { ok: true, message: savedMsg } : {});
   const [lang, setLang] = useState<"en" | "dv">("en");
   const [title, setTitle] = useState(post.title);
@@ -26,7 +27,7 @@ export function PostEditor({ post, canPublish, media, savedMsg, authors = [] }: 
   // next save would undo the change): remount them on every result so they keep the current choice.
   const [seen, setSeen] = useState({ state, saves: 0 });
   if (seen.state !== state) setSeen({ state, saves: seen.saves + 1 });
-  const [category, setCategory] = useState(post.category);
+  const [category, setCategory] = useState(post.category === COLUMN_CATEGORY && post.columnId ? COLUMN_PREFIX + post.columnId : post.category);
   const [visibility, setVisibility] = useState(post.visibility);
   const [picker, setPicker] = useState(false);
   const live = post.status === "PUBLISHED" || post.status === "SCHEDULED";
@@ -96,10 +97,17 @@ export function PostEditor({ post, canPublish, media, savedMsg, authors = [] }: 
 
         <Card className="space-y-4 p-4">
           <Field label="Section">
-            <Select key={seen.saves} name="category" defaultValue={category} onChange={(e) => setCategory(e.target.value)}>{POST_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>
+            <Select key={seen.saves} name="category" defaultValue={category} onChange={(e) => setCategory(e.target.value)}>
+              {POST_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              {columns.length > 0 && (
+                <optgroup label="Columns">
+                  {columns.map((c) => <option key={c.id} value={COLUMN_PREFIX + c.id}>{c.name}{c.active ? "" : " (closed)"}</option>)}
+                </optgroup>
+              )}
+            </Select>
           </Field>
           {canPublish && (
-            <Field label="Author shown" hint="Only featured articles show a name. Choose Editorial to keep the author's name off the website.">
+            <Field label="Author shown" hint="Only featured articles and columns show a name. Choose Editorial to keep the author's name off the website.">
               <input type="hidden" name="byline" value={byline} />
               <Select key={seen.saves} defaultValue={byline} onChange={(e) => setByline(e.target.value)} aria-label="Author shown">
                 <option value={EDITORIAL_BYLINE}>Editorial (name not shown)</option>

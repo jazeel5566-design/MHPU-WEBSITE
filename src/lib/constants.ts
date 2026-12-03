@@ -153,6 +153,10 @@ export const POST_CATEGORIES = [
   { id: "NOTICE", label: "Member notice" },
   { id: "FEATURE", label: "Featured articles" },
 ];
+/** Articles filed in a Newsroom column (Post.columnId) use this section instead of one above. */
+export const COLUMN_CATEGORY = "COLUMN";
+/** Value of a column in the editor's Section dropdown. */
+export const COLUMN_PREFIX = "column:";
 
 export const CASE_TYPES = [
   { id: "PAY_OVERTIME", label: "Pay & overtime" },

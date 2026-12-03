@@ -2,7 +2,7 @@ import Link from "next/link";
 import { postIn } from "@/lib/post-lang";
 import { CalendarDays, MapPin, Clock, Video, Lock, ArrowUpRight, Users } from "lucide-react";
 import { formatDate, readingTime } from "@/lib/utils";
-import { labelOf, POST_CATEGORIES } from "@/lib/constants";
+import { COLUMN_CATEGORY, labelOf, POST_CATEGORIES } from "@/lib/constants";
 import { Badge, Progress } from "@/components/ui";
 import { PHOTO, coverFor } from "@/lib/images";
 import type { Lang } from "@/lib/i18n";
@@ -13,7 +13,14 @@ import { DV_MONTHS, DV_DAYS } from "@/lib/dv";
 type PostLite = {
   slug: string; title: string; titleDv?: string | null; excerpt?: string | null; excerptDv?: string | null;
   coverImage?: string | null; category: string; publishedAt?: Date | null; body: string; bodyDv?: string | null; visibility: string;
+  column?: { name: string; nameDv: string | null } | null;
 };
+
+/** The section badge: a column article shows its column's name. */
+export function sectionLabel(post: { category: string; column?: { name: string; nameDv: string | null } | null }, lang: Lang) {
+  if (post.column) return pick(lang, post.column.name, post.column.nameDv);
+  return makeT(lang)(post.category === COLUMN_CATEGORY ? "Column" : labelOf(POST_CATEGORIES, post.category));
+}
 
 export function PostCard({ post, lang = "en", large = false, href }: { post: PostLite; lang?: Lang; large?: boolean; href?: string }) {
   const T = makeT(lang);
@@ -24,7 +31,7 @@ export function PostCard({ post, lang = "en", large = false, href }: { post: Pos
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={post.coverImage || coverFor(post.slug)} alt="" className="size-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" />
         <div className="absolute start-3 top-3 flex gap-1.5">
-          <Badge tone="brand" className="bg-white/95 shadow-sm">{T(labelOf(POST_CATEGORIES, post.category))}</Badge>
+          <Badge tone="brand" className="bg-white/95 shadow-sm">{sectionLabel(post, lang)}</Badge>
           {post.visibility === "MEMBERS" && <Badge tone="violet" className="gap-1 shadow-sm"><Lock className="size-3" /> {T("Members")}</Badge>}
         </div>
       </div>
