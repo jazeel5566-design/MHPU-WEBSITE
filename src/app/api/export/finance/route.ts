@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getPortalUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { toCsv } from "@/lib/csv";
 import { financeReport, parseFilter, METHOD_LABELS } from "@/lib/finance";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getPortalUser();
   if (!user || !["ADMIN", "TREASURER"].includes(user.role)) return new NextResponse("Forbidden", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const f = parseFilter(sp);

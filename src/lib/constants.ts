@@ -1,5 +1,5 @@
 /** Minimum length for passwords people choose themselves (staff and members). */
-export const MIN_PASSWORD_LENGTH = 5;
+export const MIN_PASSWORD_LENGTH = 8;
 /** Staff accounts can see members' personal data, so they need longer passwords. */
 export const MIN_STAFF_PASSWORD_LENGTH = 10;
 

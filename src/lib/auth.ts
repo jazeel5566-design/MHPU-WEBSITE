@@ -32,6 +32,14 @@ export async function getCurrentUser() {
   return user;
 }
 
+/** For API routes (downloads, exports): the signed-in user, or null if they must first choose a new
+ *  password or (staff, after the deadline) set up two-factor — the same gates as requireRole. */
+export async function getPortalUser() {
+  const user = await getCurrentUser();
+  if (!user || user.mustChangePassword || (needsTwoFactorSetup(user) && twoFactorEnforced())) return null;
+  return user;
+}
+
 /** Guard for pages and server actions. Re-checks the role against the DB. */
 export async function requireRole(roles: Role[], next = "/") {
   const user = await getCurrentUser();
