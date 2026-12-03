@@ -19,7 +19,7 @@ export default async function PostsList({ searchParams }: { searchParams: Promis
   const scope = user.role === "AUTHOR" ? { authorId: user.id } : {};
   const where = { ...scope, ...(status ? { status } : {}), ...(sp.q ? { title: { contains: sp.q, mode: "insensitive" as const } } : {}) };
   const [posts, counts] = await Promise.all([
-    db.post.findMany({ where, include: { author: { select: { name: true } } }, orderBy: { updatedAt: "desc" }, take: 100 }),
+    db.post.findMany({ where, include: { author: { select: { name: true } }, column: { select: { name: true } } }, orderBy: { updatedAt: "desc" }, take: 100 }),
     db.post.groupBy({ by: ["status"], where: scope, _count: true }),
   ]);
   const publisher = ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"].includes(user.role);
@@ -65,7 +65,7 @@ export default async function PostsList({ searchParams }: { searchParams: Promis
                 <tr key={p.id} className="hover:bg-sand-50">
                   <Td className="max-w-md"><Link href={`/editorial/posts/${p.id}`} className="font-semibold hover:text-brand-700">{p.title || p.titleDv}</Link>
                     <div className="mt-0.5 flex gap-1">{p.visibility === "MEMBERS" && <Badge tone="violet">Members</Badge>}{p.featured && <Badge tone="coral">Featured</Badge>}{p.titleDv && <Badge tone="blue">ދިވެހި</Badge>}</div></Td>
-                  <Td className="text-muted">{labelOf(POST_CATEGORIES, p.category)}</Td>
+                  <Td className="text-muted">{p.column ? <>Column: {p.column.name}</> : labelOf(POST_CATEGORIES, p.category)}</Td>
                   <Td className="text-muted">{p.author.name}{p.hideAuthor && <div className="text-xs">Shown as Editorial</div>}</Td>
                   <Td><StatusBadge status={p.status} /></Td>
                   <Td className="whitespace-nowrap text-muted">{timeAgo(p.updatedAt)}</Td>

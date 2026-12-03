@@ -14,7 +14,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     id: "pages", title: "Public website: pages", desc: "Turning a page off removes it from the menu, header and footer. Its address shows a “switched off” notice.",
     items: [
       { key: "page.about", label: "About", paths: ["/about"] },
-      { key: "page.news", label: "News", desc: "The news list and menu link. Single articles stay reachable, so member notices and links already shared keep working.", paths: ["=/news"] },
+      { key: "page.news", label: "Newsroom", desc: "The Newsroom list, column pages and menu link. Single articles stay reachable, so member notices and links already shared keep working.", paths: ["=/news", "/news/columns"] },
       { key: "page.campaigns", label: "Campaigns & petitions", paths: ["/campaigns"] },
       { key: "page.events", label: "Events", paths: ["/events"] },
       { key: "page.photoStories", label: "Photo stories", paths: ["/photo-stories"] },
@@ -33,6 +33,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { key: "site.a11y", label: "Text size & contrast buttons", needs: ["site.topbar"] },
       { key: "site.portalButton", label: "“Log in / My portal” button in the header" },
       { key: "site.newsletter", label: "Newsletter sign-up in the footer" },
+      { key: "site.reactions", label: "Reactions (👍 👎 ❤️) on featured articles and columns" },
       { key: "site.footerContact", label: "Contact details in the footer" },
       { key: "site.social", label: "Social media links in the footer" },
     ],

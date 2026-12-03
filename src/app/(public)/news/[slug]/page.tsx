@@ -6,15 +6,16 @@ import { db } from "@/lib/db";
 import { getLang, getT } from "@/lib/i18n";
 import { audience } from "@/lib/audience-server";
 import { features } from "@/lib/features-server";
-import { livePosts, liveOrder, postsForLang } from "@/lib/content";
+import { livePosts, liveOrder, postsForLang, withColumn } from "@/lib/content";
 import { renderMarkdown } from "@/lib/markdown";
 import { formatDate, readingTime } from "@/lib/utils";
-import { labelOf, POST_CATEGORIES } from "@/lib/constants";
 import { siteUrl } from "@/lib/security";
 import { coverFor } from "@/lib/images";
 import { Badge, ButtonLink } from "@/components/ui";
-import { PostCard } from "@/components/public/cards";
+import { PostCard, sectionLabel } from "@/components/public/cards";
 import { ShareButtons } from "@/components/public/forms";
+import { Reactions } from "@/components/public/reactions";
+import { reactionsFor, takesReactions } from "@/lib/reactions";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const T = await getT();
   const { slug } = await params;
   const [lang, a, f] = await Promise.all([getLang(), audience(), features()]);
-  const post = await db.post.findFirst({ where: { slug, ...livePosts(["PUBLIC", "MEMBERS"]) }, include: { author: { select: { name: true } } } });
+  const post = await db.post.findFirst({ where: { slug, ...livePosts(["PUBLIC", "MEMBERS"]) }, include: { author: { select: { name: true } }, ...withColumn } });
   if (!post) notFound();
 
   // Members only: the article itself, its news tab (e.g. Member notices), or the whole News page.
@@ -50,11 +51,11 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const canRead = !membersPost || a.isMember;
   if (canRead) await db.post.update({ where: { id: post.id }, data: { views: { increment: 1 } } });
 
-  // "More from MHPU": same kind of article first, then the latest, always a full row of three.
+  // "More from MHPU": same kind of article (or the same column) first, then the latest, always a full row of three.
   const visible = { AND: [livePosts(), { id: { not: post.id } }, { category: { notIn: a.hiddenNews } }, await postsForLang(lang)] };
   const [sameKind, latest] = await Promise.all([
-    db.post.findMany({ where: { AND: [visible, { category: post.category }] }, orderBy: liveOrder, take: 3 }),
-    db.post.findMany({ where: visible, orderBy: liveOrder, take: 6 }),
+    db.post.findMany({ where: { AND: [visible, post.columnId ? { columnId: post.columnId } : { category: post.category }] }, include: withColumn, orderBy: liveOrder, take: 3 }),
+    db.post.findMany({ where: visible, include: withColumn, orderBy: liveOrder, take: 6 }),
   ]);
   const more = [...sameKind, ...latest.filter((p) => !sameKind.some((s) => s.id === p.id))].slice(0, 3);
   const sidebar = latest.slice(0, 4);
@@ -69,8 +70,10 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const showExcerpt = !!v.excerpt && !plain(firstPara).startsWith(plain(v.excerpt).slice(0, 80));
   const date = formatDate(post.publishedAt ?? post.publishAt, { day: "numeric", month: "long", year: "numeric" });
   const share = { url: `${await siteUrl()}/news/${post.slug}`, title: v.title };
-  const isFeature = post.category === "FEATURE";
+  // Featured articles and columns carry the writer's name; every other section shows only the date.
+  const showWriter = post.category === "FEATURE" || !!post.column;
   const dir = isDv ? "rtl" : undefined;
+  const reactions = canRead && f.on("site.reactions") && takesReactions(post) ? await reactionsFor(post.id) : null;
 
   return (
     <article>
@@ -79,21 +82,22 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         <div className="mx-auto max-w-7xl px-4 pb-10 pt-8 sm:pb-12" dir={dir}>
           <Link href="/news" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline"><ArrowLeft className="size-4 rtl:rotate-180" /> {T("All news")}</Link>
           <div className="mt-6 flex flex-wrap items-center gap-2">
-            <Badge tone="brand">{T(labelOf(POST_CATEGORIES, post.category))}</Badge>
+            {post.column
+              ? <Link href={`/news/columns/${post.column.slug}`} className="hover:opacity-80"><Badge tone="brand">{sectionLabel(post, lang)}</Badge></Link>
+              : <Badge tone="brand">{sectionLabel(post, lang)}</Badge>}
             {membersPost && <Badge tone="violet">{T("Members only")}</Badge>}
           </div>
           <h1 className={`mt-4 max-w-4xl text-3xl font-extrabold leading-tight tracking-tight text-balance sm:text-4xl lg:text-5xl ${isDv ? "dv-text !leading-snug" : ""}`}>{v.title}</h1>
           {showExcerpt && <p className={`mt-4 max-w-3xl text-lg leading-relaxed text-muted sm:text-xl ${isDv ? "dv-text" : ""}`}>{v.excerpt}</p>}
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
-            {/* Featured articles carry the author's name; every other category shows only the date. */}
-            {isFeature && (
+            {showWriter && (
               <span className="inline-flex items-center gap-2">
                 <span className="grid size-8 place-items-center rounded-full bg-brand-700 text-xs font-bold text-white">{post.hideAuthor ? <PenLine className="size-4" /> : post.author.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
                 <bdi className="font-semibold text-ink">{post.hideAuthor ? T("Editorial") : post.author.name}</bdi>
               </span>
             )}
             <span className="inline-flex items-center gap-1.5"><CalendarDays className="size-4" /> <bdi>{date}</bdi></span>
-            {isFeature && <span className="inline-flex items-center gap-1.5"><Clock className="size-4" /> <bdi>{readingTime(body)} {T("min read")}</bdi></span>}
+            {showWriter && <span className="inline-flex items-center gap-1.5"><Clock className="size-4" /> <bdi>{readingTime(body)} {T("min read")}</bdi></span>}
           </div>
         </div>
       </header>
@@ -126,6 +130,12 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           {post.tags && (
             <div className={`mt-10 flex max-w-3xl flex-wrap gap-2 border-t border-line pt-6 ${bodyIsDv && lang !== "dv" ? "ml-auto" : ""}`} dir={bodyIsDv ? "rtl" : undefined}>
               {post.tags.split(",").map((t) => <Link key={t} href={`/news?q=${encodeURIComponent(t.trim())}`} className="rounded-full bg-sand-100 px-3 py-1 text-xs font-semibold text-muted hover:bg-sand-200">#{t.trim()}</Link>)}
+            </div>
+          )}
+          {reactions && (
+            <div className={`mt-10 max-w-3xl ${bodyIsDv && lang !== "dv" ? "ml-auto" : ""}`}>
+              <div className={`mb-3 text-sm font-semibold ${lang === "dv" ? "dv-text" : ""}`}>{T("What did you think of this article?")}</div>
+              <Reactions postId={post.id} counts={reactions.counts} mine={reactions.mine} labels={{ LIKE: T("Like"), DISLIKE: T("Dislike"), HEART: T("Love") }} />
             </div>
           )}
           <div className="mt-8 max-w-3xl rounded-2xl bg-sand-50 p-5 text-center lg:hidden">

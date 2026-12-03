@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { features } from "@/lib/features-server";
 import { getLang, t, pick, getT } from "@/lib/i18n";
-import { livePosts, liveOrder, postsForLang } from "@/lib/content";
+import { livePosts, liveOrder, postsForLang, withColumn } from "@/lib/content";
 import { ButtonLink, Progress } from "@/components/ui";
 import { PostCard, CampaignCard, EventCard, SectionHead } from "@/components/public/cards";
 import { coverFor } from "@/lib/images";
@@ -42,7 +42,7 @@ export default async function HomePage() {
   const [featured, campaigns, posts, events, memberCount, affiliateCount, wins] = await Promise.all([
     db.campaign.findFirst({ where: { featured: true, status: "ACTIVE" }, include: { _count: { select: { signatures: true } } } }),
     db.campaign.findMany({ where: { status: { in: ["ACTIVE", "WON"] } }, include: { _count: { select: { signatures: true } } }, orderBy: [{ featured: "desc" }, { updatedAt: "desc" }], take: 3 }),
-    db.post.findMany({ where: { AND: [livePosts(), { category: { notIn: hiddenNews } }, await postsForLang(lang)] }, orderBy: liveOrder, take: 4 }),
+    db.post.findMany({ where: { AND: [livePosts(), { category: { notIn: hiddenNews } }, await postsForLang(lang)] }, include: withColumn, orderBy: liveOrder, take: 4 }),
     db.event.findMany({ where: { published: true, startsAt: { gte: new Date() }, visibility: "PUBLIC" }, orderBy: { startsAt: "asc" }, take: 3 }),
     db.member.count({ where: { status: "ACTIVE" } }),
     db.affiliate.count({ where: { active: true } }),

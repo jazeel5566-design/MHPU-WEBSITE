@@ -7,7 +7,7 @@ export const SITE_PHOTOS = {
   home: { label: "Homepage hero", where: "Large photo behind the homepage headline", fallback: PHOTO.march },
   islands: { label: "Islands photo", where: "“Every health worker. Every island.” section, About page story and the login page", fallback: PHOTO.team },
   about: { label: "About page header", where: "Top of the About page", fallback: PHOTO.mayDayGathering },
-  news: { label: "News page header", where: "Top of News", fallback: PHOTO.workLifeBalance },
+  news: { label: "Newsroom header", where: "Top of the Newsroom and column pages", fallback: PHOTO.workLifeBalance },
   campaigns: { label: "Campaigns page header", where: "Top of Campaigns (and campaign cards without their own photo)", fallback: PHOTO.decentWork },
   events: { label: "Events page header", where: "Top of Events", fallback: PHOTO.oshTraining },
   resources: { label: "Resources page header", where: "Top of Resources", fallback: PHOTO.maternityPolicy },

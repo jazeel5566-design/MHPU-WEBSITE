@@ -9,7 +9,7 @@ export type Lang = "en" | "dv";
 const dict = {
   home: { en: "Home", dv: "ފުރަތަމަ ޞަފްޙާ" },
   about: { en: "About", dv: "ތަޢާރަފް" },
-  news: { en: "News", dv: "ޚަބަރު" },
+  news: { en: "Newsroom", dv: "ޚަބަރު" },
   campaigns: { en: "Campaigns", dv: "ކެމްޕެއިންތައް" },
   events: { en: "Events", dv: "ހަރަކާތްތައް" },
   photoStories: { en: "Photo stories", dv: "ފޮޓޯ ސްޓޯރީތައް" },

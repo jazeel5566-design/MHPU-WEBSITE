@@ -5,6 +5,11 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { str } from "@/lib/utils";
 import { formLimit } from "@/lib/security";
+import { randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
+import { livePosts } from "@/lib/content";
+import { audience } from "@/lib/audience-server";
+import { REACTION_KINDS, VISITOR_COOKIE, takesReactions, reactionsFor, visitorId, type ReactionCounts } from "@/lib/reactions";
 
 /** Hidden field real people never see; bots that fill it get a fake success. */
 const isBot = (fd: FormData) => str(fd, "company_website") !== "";
@@ -145,4 +150,33 @@ export async function signPetition(_: FormState, fd: FormData): Promise<FormStat
   }
   revalidatePath(`/campaigns/${c.slug}`);
   return { ok: true, message: "Thank you for signing! Share this campaign with your colleagues." };
+}
+
+// ─── Reactions ──────────────────────────────────────────────────────
+
+export type ReactState = { counts?: ReactionCounts; mine?: string | null; error?: string };
+
+/** 👍 / 👎 / ❤️ on a featured or column article. One per browser: a different one replaces it, the same one again removes it. */
+export async function reactToPost(postId: string, kind: string): Promise<ReactState> {
+  { const off = await featureOffError("site.reactions"); if (off) return { error: off }; }
+  if (!(REACTION_KINDS as readonly string[]).includes(kind)) return { error: "Unknown reaction." };
+  const post = await db.post.findFirst({ where: { id: postId, ...livePosts(["PUBLIC", "MEMBERS"]) }, select: { id: true, category: true, columnId: true, visibility: true } });
+  if (!post || !takesReactions(post)) return { error: "Reactions aren't available on this article." };
+  // Members-only articles: only people who can read them may react.
+  const a = await audience();
+  const membersPost = post.visibility === "MEMBERS" || a.membersNews.includes(post.category) || a.membersOnly.has("page.news");
+  if (membersPost && !a.isMember) return { error: "Log in to react to this article." };
+  const limited = await formLimit("react", 60);
+  if (limited) return { error: "Too many reactions from your connection. Please try again later." };
+
+  let visitor = await visitorId();
+  if (!visitor || !/^[a-f0-9]{32}$/.test(visitor)) {
+    visitor = randomBytes(16).toString("hex");
+    (await cookies()).set(VISITOR_COOKIE, visitor, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 730 });
+  }
+  const key = { postId_visitor: { postId: post.id, visitor } };
+  const current = await db.reaction.findUnique({ where: key, select: { kind: true } });
+  if (current?.kind === kind) await db.reaction.delete({ where: key });
+  else await db.reaction.upsert({ where: key, update: { kind }, create: { postId: post.id, visitor, kind } });
+  return reactionsFor(post.id, visitor);
 }

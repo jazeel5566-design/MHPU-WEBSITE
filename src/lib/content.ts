@@ -8,6 +8,9 @@ export function livePosts(visibility: ("PUBLIC" | "MEMBERS")[] = ["PUBLIC"]): Pr
   };
 }
 
+/** Add to post queries whose cards show the section: a column article shows its column's name. */
+export const withColumn = { column: { select: { name: true, nameDv: true, slug: true } } } satisfies Prisma.PostInclude;
+
 /** Sort key: scheduled posts that went live use their publishAt date. */
 export const liveOrder: Prisma.PostOrderByWithRelationInput[] = [{ publishedAt: "desc" }, { publishAt: "desc" }];
 

@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { requireActiveMember } from "@/lib/auth";
 import { audience } from "@/lib/audience-server";
-import { livePosts, liveOrder } from "@/lib/content";
+import { livePosts, liveOrder, withColumn } from "@/lib/content";
 import { PostCard } from "@/components/public/cards";
 import { PageHeader, EmptyState } from "@/components/ui";
 
@@ -12,8 +12,8 @@ export default async function MemberNews() {
   const { membersNews } = await audience();
   // Member notices: articles marked members-only, plus every article in a members-only news tab.
   const [notices, latest] = await Promise.all([
-    db.post.findMany({ where: { AND: [livePosts(["PUBLIC", "MEMBERS"]), { OR: [{ visibility: "MEMBERS" }, { category: { in: membersNews } }] }] }, orderBy: liveOrder, take: 12 }),
-    db.post.findMany({ where: { AND: [livePosts(["PUBLIC"]), { category: { notIn: membersNews } }] }, orderBy: liveOrder, take: 6 }),
+    db.post.findMany({ where: { AND: [livePosts(["PUBLIC", "MEMBERS"]), { OR: [{ visibility: "MEMBERS" }, { category: { in: membersNews } }] }] }, include: withColumn, orderBy: liveOrder, take: 12 }),
+    db.post.findMany({ where: { AND: [livePosts(["PUBLIC"]), { category: { notIn: membersNews } }] }, include: withColumn, orderBy: liveOrder, take: 6 }),
   ]);
   return (
     <div>

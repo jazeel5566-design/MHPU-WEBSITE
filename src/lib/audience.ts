@@ -14,7 +14,7 @@ export const AUDIENCE_GROUPS: AudienceGroup[] = [
     id: "pages", title: "Public pages", desc: "A members-only page disappears from the public menu and home page for everyone else.",
     items: [
       { key: "page.about", label: "About" },
-      { key: "page.news", label: "News" },
+      { key: "page.news", label: "Newsroom" },
       { key: "page.campaigns", label: "Campaigns & petitions" },
       { key: "page.photoStories", label: "Photo stories" },
       { key: "page.events", label: "Events", desc: "Members also find events under Events & CPD in their portal." },
@@ -23,7 +23,7 @@ export const AUDIENCE_GROUPS: AudienceGroup[] = [
     ],
   },
   {
-    id: "news", title: "News page tabs", desc: "Articles in a members-only tab are hidden from the public news page and home page. Members see them under Member notices in their portal.",
+    id: "news", title: "Newsroom tabs", desc: "Articles in a members-only tab are hidden from the public Newsroom and home page. Members see them under Member notices in their portal.",
     items: POST_CATEGORIES.map((c) => ({ key: `news.${c.id}`, label: c.label })),
   },
   {

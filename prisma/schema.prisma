@@ -34,6 +34,7 @@ model User {
   caseMessages  CaseMessage[]
   auditLogs     AuditLog[]
   media         Media[]
+  columns       Column[]      @relation("ColumnWriters")
 }
 
 model Affiliate {
@@ -147,7 +148,7 @@ model Post {
   body        String // Markdown
   bodyDv      String?
   coverImage  String?
-  category    String    @default("NEWS") // NEWS | PRESS_RELEASE | STATEMENT | NOTICE | FEATURE
+  category    String    @default("NEWS") // NEWS | PRESS_RELEASE | STATEMENT | NOTICE | FEATURE | COLUMN
   tags        String? // comma-separated
   status      String    @default("DRAFT") // DRAFT | IN_REVIEW | SCHEDULED | PUBLISHED | ARCHIVED
   visibility  String    @default("PUBLIC") // PUBLIC | MEMBERS
@@ -164,6 +165,40 @@ model Post {
   hideAuthor Boolean @default(false) // byline shows "Editorial" instead of the author's name
   reviewerId String?
   reviewer   User?   @relation("PostReviewer", fields: [reviewerId], references: [id])
+  columnId   String? // set when category is COLUMN
+  column     Column? @relation(fields: [columnId], references: [id])
+  reactions  Reaction[]
+
+  @@index([columnId])
+}
+
+/// 👍 / 👎 / ❤️ on featured articles and column articles. Anyone may react, once per browser per article:
+/// `visitor` is a random id kept in that browser's cookie, not linked to a person.
+model Reaction {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  visitor   String
+  kind      String // LIKE | DISLIKE | HEART
+  createdAt DateTime @default(now())
+
+  @@unique([postId, visitor])
+}
+
+/// A regular column in the Newsroom (e.g. a nurse's column on safe staffing). Only its writers can file
+/// articles in it; editors and officers create columns and pick the writers.
+model Column {
+  id            String   @id @default(cuid())
+  name          String
+  nameDv        String?
+  slug          String   @unique
+  description   String?
+  descriptionDv String?
+  active        Boolean  @default(true) // closed columns take no new articles; their page and articles stay
+  createdAt     DateTime @default(now())
+
+  writers User[] @relation("ColumnWriters")
+  posts   Post[]
 }
 
 model Campaign {

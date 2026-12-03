@@ -9,7 +9,7 @@ import { slugify, str, optStr } from "@/lib/utils";
 import { saveImage, saveDocument } from "@/lib/storage";
 import { getPhotoStories, savePhotoStories } from "@/lib/photo-stories";
 import { importLegacyPosts } from "@/lib/legacy-news";
-import { EDITORIAL_BYLINE } from "@/lib/constants";
+import { COLUMN_CATEGORY, COLUMN_PREFIX, EDITORIAL_BYLINE, PORTAL_ACCESS, POST_CATEGORIES } from "@/lib/constants";
 
 export type EState = { ok?: boolean; error?: string; message?: string };
 
@@ -17,13 +17,15 @@ const STAFF = ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"] as
 const PUBLISHERS = ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"] as const;
 const canPublish = (role: string) => (PUBLISHERS as readonly string[]).includes(role);
 
-async function uniqueSlug(base: string, model: "post" | "campaign", excludeId?: string) {
+async function uniqueSlug(base: string, model: "post" | "campaign" | "column", excludeId?: string) {
   const root = slugify(base) || "untitled";
   let slug = root;
   for (let i = 2; ; i++) {
     const hit = model === "post"
       ? await db.post.findUnique({ where: { slug }, select: { id: true } })
-      : await db.campaign.findUnique({ where: { slug }, select: { id: true } });
+      : model === "campaign"
+        ? await db.campaign.findUnique({ where: { slug }, select: { id: true } })
+        : await db.column.findUnique({ where: { slug }, select: { id: true } });
     if (!hit || hit.id === excludeId) return slug;
     slug = `${root}-${i}`;
   }
@@ -53,6 +55,26 @@ function checkLanguages(title: string, body: string, titleDv: string, bodyDv: st
   return null;
 }
 
+/** The editor's Section value: a news section, or a Newsroom column ("column:<id>").
+ *  Only a column's writers can file articles in it; editors and officers can file anywhere. */
+async function resolveSection(
+  value: string,
+  existing: { category: string; columnId: string | null } | null,
+  user: { id: string; role: string },
+): Promise<{ category: string; columnId: string | null } | { error: string }> {
+  if (!value.startsWith(COLUMN_PREFIX)) {
+    if (!POST_CATEGORIES.some((c) => c.id === value) && value !== existing?.category) return { error: "Choose a section." };
+    return { category: value, columnId: null };
+  }
+  const columnId = value.slice(COLUMN_PREFIX.length);
+  if (columnId === existing?.columnId) return { category: COLUMN_CATEGORY, columnId }; // already there, even if the column has closed since
+  const column = await db.column.findUnique({ where: { id: columnId }, select: { active: true, writers: { where: { id: user.id }, select: { id: true } } } });
+  if (!column) return { error: "Choose a section." };
+  if (!column.active) return { error: "That column is closed. Choose another section." };
+  if (!canPublish(user.role) && column.writers.length === 0) return { error: "Only this column's writers can file articles in it." };
+  return { category: COLUMN_CATEGORY, columnId };
+}
+
 export async function savePost(_: EState, fd: FormData): Promise<EState> {
   const user = await requireRole([...STAFF], "/editorial");
   // NB: never name a form field "id" in forms with named submit buttons — it
@@ -69,6 +91,8 @@ export async function savePost(_: EState, fd: FormData): Promise<EState> {
   if (existing && !canPublish(user.role) && existing.authorId !== user.id) return { error: "You can only edit your own articles." };
   if (existing && !canPublish(user.role) && ["PUBLISHED", "SCHEDULED"].includes(existing.status)) return { error: "This article is live. Ask an editor to make changes." };
   if (["publish", "schedule", "unpublish", "archive", "return"].includes(intent) && !canPublish(user.role)) return { error: "Only editors can publish." };
+  const section = await resolveSection(r.data.category, existing, user);
+  if ("error" in section) return section;
 
   // Byline: editors can credit another staff account, or "Editorial" to keep the name off the site
   // (the real author stays on record). Authors can't change it.
@@ -104,6 +128,7 @@ export async function savePost(_: EState, fd: FormData): Promise<EState> {
 
   const data = {
     ...r.data,
+    ...section,
     slug,
     titleDv: optStr(fd, "titleDv"),
     excerpt: optStr(fd, "excerpt"),
@@ -144,6 +169,47 @@ export async function deletePost(fd: FormData) {
   await audit(user.id, "post_delete", "Post", id, p.title);
   revalidateContent();
   redirect("/editorial/posts?deleted=1");
+}
+
+// ─── Newsroom columns ───────────────────────────────────────────────
+
+export async function saveColumn(_: EState, fd: FormData): Promise<EState> {
+  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const id = optStr(fd, "columnId");
+  const name = str(fd, "name");
+  if (name.length < 3) return { error: "Add a column name (3+ characters)." };
+  if (id && !(await db.column.findUnique({ where: { id }, select: { id: true } }))) return { error: "Column not found." };
+  // Writers must be staff who can use the editorial portal.
+  const writerIds = [...new Set(fd.getAll("writers").map(String))];
+  const writers = await db.user.findMany({ where: { id: { in: writerIds }, role: { in: PORTAL_ACCESS.editorial } }, select: { id: true } });
+  const data = {
+    name,
+    nameDv: optStr(fd, "nameDv"),
+    description: optStr(fd, "description"),
+    descriptionDv: optStr(fd, "descriptionDv"),
+    slug: await uniqueSlug(str(fd, "slug") || name, "column", id ?? undefined),
+    active: fd.get("active") === "on",
+  };
+  const c = id
+    ? await db.column.update({ where: { id }, data: { ...data, writers: { set: writers } } })
+    : await db.column.create({ data: { ...data, writers: { connect: writers } } });
+  await audit(user.id, id ? "column_update" : "column_create", "Column", c.id, c.name);
+  revalidateContent();
+  if (!id) redirect(`/editorial/columns/${c.id}?saved=1`);
+  return { ok: true, message: "Column saved." };
+}
+
+/** Only an empty column can be deleted; one with articles is closed instead, so its articles keep their home. */
+export async function deleteColumn(fd: FormData) {
+  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const id = str(fd, "id");
+  const c = await db.column.findUnique({ where: { id }, include: { _count: { select: { posts: true } } } });
+  if (!c) redirect("/editorial/columns");
+  if (c._count.posts > 0) redirect(`/editorial/columns/${id}?inuse=1`);
+  await db.column.delete({ where: { id } });
+  await audit(user.id, "column_delete", "Column", id, c.name);
+  revalidateContent();
+  redirect("/editorial/columns");
 }
 
 // ─── Campaigns ──────────────────────────────────────────────────────
