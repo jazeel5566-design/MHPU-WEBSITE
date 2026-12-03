@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/auth";
 import { ATOLLS, LEGACY_PROFESSIONS, MEMBER_STATUSES, PROFESSIONS } from "@/lib/constants";
 import { duesCollection, overdueWhere } from "@/lib/dues";
 import { formatDate } from "@/lib/utils";
+import { memberSearchWhere } from "@/lib/member-search";
 import { Badge, Card, Notice, PageHeader, Select, StatusBadge, Table, Td, Th, buttonClass, EmptyState } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
     ...(sp.atoll ? { atoll: sp.atoll } : {}),
     ...(sp.union ? { affiliateId: sp.union === "none" ? null : sp.union } : {}),
     ...(sp.dues === "overdue" ? overdueWhere(dues, now) : {}),
-    ...(sp.q ? { AND: [{ OR: [{ fullName: { contains: sp.q, mode: "insensitive" as const } }, { membershipNo: { contains: sp.q.toUpperCase(), mode: "insensitive" as const } }, { email: { contains: sp.q.toLowerCase(), mode: "insensitive" as const } }, { phone: { contains: sp.q, mode: "insensitive" as const } }, { idNumber: { contains: sp.q, mode: "insensitive" as const } }, { employer: { contains: sp.q, mode: "insensitive" as const } }] }] } : {}),
+    ...memberSearchWhere(sp.q),
   };
   const unions = await db.affiliate.findMany({ select: { id: true, shortName: true }, orderBy: { shortName: "asc" } });
   const extraProfessions = await getExtraProfessions();
@@ -40,19 +41,26 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
     <div>
       <PageHeader title="Members" desc={`${total.toLocaleString()} matching members`} actions={<a href={`/api/export/members?${qs}`} className={buttonClass("outline")}><Download className="size-4" /> Export CSV</a>} />
       {sp.deleted && <div className="mb-4"><Notice>Member deleted: {sp.deleted}</Notice></div>}
-      <Card className="mb-4 p-3">
-        <form className="grid gap-2 md:grid-cols-[1fr_repeat(6,auto)_auto]">
-          <div className="relative">
+      <Card className="mb-4 space-y-3 p-3">
+        {/* Search: its own box, looks through all members (filters are cleared). */}
+        <form key={`s-${sp.q ?? ""}`} role="search" className="flex gap-2">
+          <div className="relative flex-1">
             <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <input name="q" defaultValue={sp.q} placeholder="Name, number, email, phone, ID, workplace…" className="h-10 w-full rounded-xl border border-line ps-9 pe-3 text-sm" />
+            <input type="search" name="q" defaultValue={sp.q} aria-label="Search members" placeholder="Name or member no. (e.g. 0028)" title="Name or membership number. Phone, email and ID card numbers work too." className="h-11 w-full rounded-xl border border-line ps-9 pe-3 text-sm" />
           </div>
+          <button className={buttonClass("primary")}>Search</button>
+          {sp.q && <Link href="/admin/members" className={buttonClass("outline")}>Clear</Link>}
+        </form>
+        {/* Filters: narrow the list (and any search above). */}
+        <form key={`f-${qs}`} className="grid gap-2 border-t border-line pt-3 sm:grid-cols-3 lg:grid-cols-[repeat(6,minmax(0,1fr))_auto]">
+          {sp.q && <input type="hidden" name="q" value={sp.q} />}
           <Select name="status" defaultValue={sp.status ?? ""} className="h-10 py-2"><option value="">Any status</option>{MEMBER_STATUSES.map((s) => <option key={s}>{s}</option>)}</Select>
           <Select name="profession" defaultValue={sp.profession ?? ""} className="h-10 py-2"><option value="">Any profession</option><optgroup label="NPC job matrix disciplines">{PROFESSIONS.map((s) => <option key={s}>{s}</option>)}</optgroup>{extraProfessions.length > 0 && <optgroup label="Added from applications">{extraProfessions.map((s) => <option key={s}>{s}</option>)}</optgroup>}<optgroup label="Earlier categories">{LEGACY_PROFESSIONS.map((s) => <option key={s}>{s}</option>)}</optgroup></Select>
           <Select name="atoll" defaultValue={sp.atoll ?? ""} className="h-10 py-2"><option value="">Any atoll</option>{ATOLLS.map((s) => <option key={s}>{s}</option>)}</Select>
           <Select name="union" defaultValue={sp.union ?? ""} className="h-10 py-2"><option value="">Any union</option>{unions.map((u) => <option key={u.id} value={u.id}>{u.shortName}</option>)}<option value="none">No union</option></Select>
           <Select name="dues" defaultValue={sp.dues ?? ""} className="h-10 py-2"><option value="">Any dues</option><option value="overdue">Overdue</option></Select>
           <Select name="review" defaultValue={sp.review ?? ""} className="h-10 py-2"><option value="">All records</option><option value="1">Needs review</option></Select>
-          <button className={buttonClass("primary")}>Filter</button>
+          <button className={buttonClass("outline")}>Filter</button>
         </form>
       </Card>
       <Card>
