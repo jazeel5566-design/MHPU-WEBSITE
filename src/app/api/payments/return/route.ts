@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   if (state === "PAID") {
     await markIntentPaid(intent.id, "CARD");
     await audit(user.id, "payment_paid", "PaymentIntent", intent.id, `MVR ${intent.amount}`);
-    await sendSms({ to: intent.member.phone, kind: "PAYMENT_RECEIPT", memberId: intent.memberId, body: `MHPU: Thank you ${intent.member.fullName.split(" ")[0]}, we received MVR ${intent.amount} for ${intent.months} month(s) of dues. Ref ${intent.providerRef ?? intent.id.slice(0, 8)}.` }).catch(() => {});
+    await sendSms({ to: intent.member.phone, kind: "PAYMENT_RECEIPT", memberId: intent.memberId, body: `MHPU: Thank you ${intent.member.fullName.split(" ")[0]}, we received MVR ${intent.amount} for ${intent.months} month(s) of dues (ref ${intent.providerRef ?? intent.id.slice(0, 8)}). Your dues update once it is approved.` }).catch(() => {});
     return back("paid");
   }
   if (state === "FAILED") {

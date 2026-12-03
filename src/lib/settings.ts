@@ -34,7 +34,11 @@ export const DEFAULT_SETTINGS = {
   alertText: "",
   alertTextDv: "",
   alertLink: "",
-  bankDetails: "",
+  // Dues by bank transfer (member portal → Dues & payments; the account number has a copy button)
+  bankName: "Bank of Maldives",
+  bankAccountName: "",
+  bankAccountNumber: "",
+  bankDetails: "", // extra instructions shown under the account
   monthlyDues: "100",
   // Dues collection: started by an admin (Finance → Dues collection) from a chosen date.
   duesCollectionOn: "false",

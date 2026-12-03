@@ -19,7 +19,7 @@ export default async function PaymentsAdmin() {
   ]);
   return (
     <div className="space-y-6">
-      <PageHeader title="Online payments" desc="Dues paid through the member portal. Turn online payments on and choose the provider in Site settings." />
+      <PageHeader title="Online payments" desc="Card payments started from the member portal. Paid ones also appear in Dues approvals, where they are approved before the member's dues are extended. Turn online payments on and choose the provider in Site settings." />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Paid online this month" value={mvr(paidMonth._sum.amount ?? 0)} sub={`${paidMonth._count} payments (excluding tests)`} />
         <StatCard label="Waiting for bank confirmation" value={pending} sub="Re-checked automatically every day" tone="amber" />

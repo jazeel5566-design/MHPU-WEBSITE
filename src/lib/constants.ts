@@ -23,6 +23,8 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 /** The Treasurer also looks after the website's photos and the member register. */
+export const DUES_MONTHS = [1, 3, 6, 12] as const; // choices when paying dues
+export const DUES_APPROVERS = ["ADMIN", "GENERAL_SECRETARY", "TREASURER"] as const; // approve dues slips and card payments
 export const MEMBER_EDITORS = ["ADMIN", "TREASURER"] as const; // correct member records, mark them reviewed
 export const SITE_PHOTO_EDITORS = ["ADMIN", "TREASURER"] as const; // hero and page photos (Admin → Site photos)
 export const PHOTO_STORY_EDITORS = ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "TREASURER"] as const; // the photo gallery
