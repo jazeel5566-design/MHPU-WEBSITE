@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
-import { CASE_TYPES, labelOf } from "@/lib/constants";
+import { CASE_TYPES, ROLE_LABELS, labelOf, type Role } from "@/lib/constants";
 import { formatDate, formatDateTime, mvr } from "@/lib/utils";
 import { Card, CardHeader, PageHeader, StatusBadge } from "@/components/ui";
 import { MemberEditForm, PaymentForm, ResetPasswordForm } from "@/components/admin/forms";
@@ -19,7 +19,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
   const { id } = await params;
   const { error } = await searchParams;
   const [m, affiliates, s] = await Promise.all([
-    db.member.findUnique({ where: { id }, include: { user: { select: { id: true, email: true, lastLoginAt: true, title: true } }, payments: { orderBy: { paidAt: "desc" }, take: 12 }, cases: { orderBy: { createdAt: "desc" } } } }),
+    db.member.findUnique({ where: { id }, include: { user: { select: { id: true, email: true, lastLoginAt: true, title: true, role: true } }, payments: { orderBy: { paidAt: "desc" }, take: 12 }, cases: { orderBy: { createdAt: "desc" } } } }),
     db.affiliate.findMany({ select: { id: true, name: true } }),
     getSettings(),
   ]);
@@ -75,7 +75,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
               {m.payments.length === 0 && <li className="px-5 py-4 text-muted">No payments.</li>}
             </ul>
           </Card>
-          {isAdmin && m.user && <Card><CardHeader title="Portal login" desc={m.user.email} /><div className="p-5"><ResetPasswordForm userId={m.user.id} /></div></Card>}
+          {isAdmin && m.user && <Card><CardHeader title="Portal login" desc={m.user.role === "MEMBER" ? m.user.email : `${m.user.email} · staff login (${ROLE_LABELS[m.user.role as Role] ?? m.user.role}), linked in Staff & roles`} /><div className="p-5"><ResetPasswordForm userId={m.user.id} /></div></Card>}
           {isAdmin && (
             <Card className="border-red-200">
               <CardHeader title="Delete member" desc="Removes the member record, portal login, cases, dues history, event RSVPs and ballot votes. To keep their history, set Status to Resigned instead." />

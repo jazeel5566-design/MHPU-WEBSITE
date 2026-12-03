@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { SESSION_COOKIE, SESSION_MAX_AGE, signSession, verifySession } from "./session";
-import type { Role } from "./constants";
+import { PORTAL_ACCESS, type Role } from "./constants";
 
 export async function createSession(user: { id: string; role: string; name: string; sessionVersion?: number }) {
   const token = await signSession({ uid: user.id, role: user.role, name: user.name, sv: user.sessionVersion ?? 0 });
@@ -40,8 +40,9 @@ export async function requireRole(roles: Role[], next = "/") {
 }
 
 export async function requireMember() {
-  const user = await requireRole(["MEMBER", "ADMIN"], "/members");
-  if (!user.member) redirect("/login?nomember=1");
+  // Staff who are union members use the same login, once an admin links it to their member record.
+  const user = await requireRole(PORTAL_ACCESS.members, "/members");
+  if (!user.member) redirect(user.role === "MEMBER" ? "/login?nomember=1" : homeFor(user.role));
   return { user, member: user.member };
 }
 

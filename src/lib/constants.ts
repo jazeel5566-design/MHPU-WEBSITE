@@ -26,7 +26,8 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const PORTAL_ACCESS = {
   admin: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"] as Role[],
   editorial: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"] as Role[],
-  members: ["MEMBER", "ADMIN"] as Role[],
+  /** Members, and staff whose login is linked to their member record (checked by requireMember). */
+  members: [...ROLES] as Role[],
 };
 
 export const ATOLLS = [

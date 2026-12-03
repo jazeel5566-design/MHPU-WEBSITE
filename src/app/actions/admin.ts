@@ -290,6 +290,47 @@ export async function updateStaff(fd: FormData) {
   revalidatePath("/admin/users");
 }
 
+/** Link a staff login to the person's member record, so one login opens their portals and their membership.
+ *  The member's separate member-only login (if any) is switched off, not deleted; unlinking switches it back on. */
+export async function linkStaffMember(fd: FormData) {
+  const admin = await requireRole([...ADMIN], "/admin");
+  const id = str(fd, "id");
+  const no = str(fd, "membershipNo").toUpperCase().replace(/\s+/g, "");
+  const back = (q: string) => redirect(`/admin/users?${q}`);
+  const staff = await db.user.findUnique({ where: { id }, include: { member: { select: { membershipNo: true } } } });
+  if (!staff || staff.role === "MEMBER") back("error=" + encodeURIComponent("Staff account not found."));
+  if (staff!.member) back("error=" + encodeURIComponent(`${staff!.name} is already linked to ${staff!.member!.membershipNo}. Unlink it first.`));
+  const m = await db.member.findUnique({ where: { membershipNo: no }, include: { user: { select: { id: true, role: true, name: true } } } });
+  if (!m) back("error=" + encodeURIComponent(`No member with number ${no || "(blank)"}.`));
+  if (m!.user && m!.user.role !== "MEMBER") back("error=" + encodeURIComponent(`${m!.membershipNo} is already linked to the staff account of ${m!.user.name}.`));
+  await db.$transaction(async (tx) => {
+    if (m!.user) await tx.user.update({ where: { id: m!.user.id }, data: { active: false, sessionVersion: { increment: 1 } } });
+    await tx.member.update({ where: { id: m!.id }, data: { userId: staff!.id } });
+  });
+  await audit(admin.id, "staff_member_link", "User", staff!.id, `${m!.membershipNo}${m!.user ? ` (member login ${m!.user.id} switched off)` : ""}`);
+  revalidatePath("/admin", "layout");
+  back("linked=" + encodeURIComponent(`${staff!.name} → ${m!.membershipNo} ${m!.fullName}`));
+}
+
+export async function unlinkStaffMember(fd: FormData) {
+  const admin = await requireRole([...ADMIN], "/admin");
+  const id = str(fd, "id");
+  const staff = await db.user.findUnique({ where: { id }, include: { member: true } });
+  if (!staff?.member || staff.role === "MEMBER") redirect("/admin/users");
+  const m = staff!.member!;
+  // The member-only login switched off when they were linked: an inactive, unlinked Member login with their
+  // email, or the placeholder email the register import used for members without one.
+  const emails = [m.email, `${m.membershipNo.toLowerCase()}@no-email.invalid`].filter((e): e is string => !!e);
+  const old = await db.user.findFirst({ where: { OR: emails.map((e) => ({ email: { equals: e, mode: "insensitive" as const } })), role: "MEMBER", active: false, member: null } });
+  await db.$transaction(async (tx) => {
+    await tx.member.update({ where: { id: m.id }, data: { userId: old?.id ?? null } });
+    if (old) await tx.user.update({ where: { id: old.id }, data: { active: true } });
+  });
+  await audit(admin.id, "staff_member_unlink", "User", staff!.id, `${m.membershipNo}${old ? " (member login switched back on)" : ""}`);
+  revalidatePath("/admin", "layout");
+  redirect("/admin/users?unlinked=" + encodeURIComponent(`${staff!.name} ← ${m.membershipNo}${old ? "" : ". They have no member-only login now"}`));
+}
+
 /** Permanently delete a staff account. Blocked when the person has authored
  *  articles or case messages (that history must stay attributed) — deactivate instead. */
 export async function deleteStaff(fd: FormData) {

@@ -93,11 +93,12 @@ export async function PortalShell({ portal, groups: allGroups, user, children, s
   );
 }
 
-export function portalSwitcher(role: string, current: string) {
+/** hasMember: the login is linked to a member record, so it can open the member portal whatever its role. */
+export function portalSwitcher(role: string, current: string, hasMember = false) {
   const all = [
     { href: "/admin", label: "Admin", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"] },
     { href: "/editorial", label: "Editorial", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"] },
-    { href: "/members", label: "Members", roles: ["ADMIN", "MEMBER"] },
+    { href: "/members", label: "My membership", roles: hasMember ? [role] : [] },
     { href: "/", label: "Public website", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "TREASURER", "EDITOR", "AUTHOR", "CASEWORKER", "MEMBER"] },
   ];
   return all.filter((p) => p.roles.includes(role) && p.href !== current).map(({ href, label }) => ({ href, label }));
