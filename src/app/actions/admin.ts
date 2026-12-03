@@ -50,7 +50,7 @@ export async function approveApplication(_: AState, fd: FormData): Promise<AStat
   const newProfession = optStr(fd, "newProfession");
   await db.$transaction(async (tx) => {
     const profession = newProfession ? await addExtraProfession(tx, newProfession) : app.profession ?? app.jobTitle;
-    const user = await tx.user.create({ data: { email: app.email, name: app.fullName, role: "MEMBER", passwordHash: await bcrypt.hash(pw, 10) } });
+    const user = await tx.user.create({ data: { email: app.email, name: app.fullName, role: "MEMBER", passwordHash: await bcrypt.hash(pw, 10), mustChangePassword: true } });
     const member = await tx.member.create({
       data: {
         membershipNo, fullName: app.fullName, idNumber: app.idNumber, nationality, address: app.address, phone: app.phone, email: app.email,
@@ -165,7 +165,7 @@ export async function resetPassword(_: AState, fd: FormData): Promise<AState> {
   const u = await db.user.findUnique({ where: { id: userId } });
   if (!u) return { error: "No login account." };
   const pw = tempPassword();
-  await db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(pw, 10), sessionVersion: { increment: 1 } } });
+  await db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(pw, 10), sessionVersion: { increment: 1 }, mustChangePassword: true } });
   await audit(admin.id, "password_reset", "User", userId);
   return { ok: true, message: "Temporary password created. Share it securely:", tempPassword: `${u.email} / ${pw}` };
 }
@@ -269,7 +269,7 @@ export async function createStaff(_: AState, fd: FormData): Promise<AState> {
   if (!ROLES.includes(role as (typeof ROLES)[number]) || role === "MEMBER") return { error: "Choose a staff role." };
   if (await db.user.findUnique({ where: { email } })) return { error: "A user with that email already exists." };
   const pw = tempPassword();
-  const u = await db.user.create({ data: { email, name, role, title: optStr(fd, "title"), passwordHash: await bcrypt.hash(pw, 10) } });
+  const u = await db.user.create({ data: { email, name, role, title: optStr(fd, "title"), passwordHash: await bcrypt.hash(pw, 10), mustChangePassword: true } });
   await audit(admin.id, "user_create", "User", u.id, `${email} (${role})`);
   revalidatePath("/admin/users");
   return { ok: true, message: `Account created for ${name}. Share these login details securely:`, tempPassword: `${email} / ${pw}` };

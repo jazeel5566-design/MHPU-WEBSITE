@@ -93,8 +93,27 @@ export async function changeOwnPassword(_: PwState, fd: FormData): Promise<PwSta
   if (next !== str(fd, "confirm")) return { error: "New passwords don't match." };
   if (!(await bcrypt.compare(current, user.passwordHash))) return { error: "Current password is incorrect." };
   // New password → sign out every other device, keep this one signed in.
-  const updated = await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 12), sessionVersion: { increment: 1 } } });
+  const updated = await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 12), sessionVersion: { increment: 1 }, mustChangePassword: false } });
   await createSession(updated);
   await audit(user.id, "change_password", "User", user.id);
   return { ok: true };
+}
+
+/** First sign-in (or after an admin reset): replace the temporary password before using the portal. */
+export async function setNewPassword(_: PwState, fd: FormData): Promise<PwState> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?expired=1");
+  const home = homeFor(user.role);
+  const next = safePath(str(fd, "next"), home);
+  if (!user.mustChangePassword) redirect(next);
+  const pw = str(fd, "next_password");
+  const min = user.role === "MEMBER" ? MIN_PASSWORD_LENGTH : MIN_STAFF_PASSWORD_LENGTH;
+  if (pw.length < min) return { error: `Use at least ${min} characters for your new password.` };
+  if (pw !== str(fd, "confirm")) return { error: "The two passwords don't match." };
+  if (await bcrypt.compare(pw, user.passwordHash)) return { error: "Choose a password different from the temporary one." };
+  // Sign out every other device, keep this one signed in.
+  const updated = await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(pw, 12), mustChangePassword: false, sessionVersion: { increment: 1 } } });
+  await createSession(updated);
+  await audit(user.id, "change_password", "User", user.id, "replaced temporary password");
+  redirect(next);
 }
