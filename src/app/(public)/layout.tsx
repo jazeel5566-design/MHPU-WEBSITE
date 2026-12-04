@@ -26,6 +26,14 @@ export default async function PublicLayout({ children }: { children: React.React
   ].filter((n) => f.path(n.href));
   const tel = settings.hotline.replace(/[^\d+]/g, "");
   const portalHref = user ? homeFor(user.role) : "/login";
+  // Top bar: each part can be switched off on its own; with nothing left, the bar is not shown.
+  const topbar = {
+    hotline: f.on("site.hotline") && !!settings.hotline,
+    whatsapp: f.on("site.whatsapp") && !!settings.hotline,
+    a11y: f.on("site.a11y"),
+    language: f.on("site.language") && settings.dhivehiEnabled !== "false",
+  };
+  const showTopbar = f.on("site.topbar") && Object.values(topbar).some(Boolean);
 
   return (
     <>
@@ -43,19 +51,19 @@ export default async function PublicLayout({ children }: { children: React.React
         </div>
       )}
 
-      {f.on("site.topbar") && <div className="bg-brand-900 text-brand-100">
+      {showTopbar && <div className="bg-brand-900 text-brand-100">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-1.5 text-xs">
           <div className="flex items-center gap-4">
-            <a href={`tel:${tel}`} className="inline-flex items-center gap-1.5 font-semibold text-white hover:underline">
+            {topbar.hotline && <a href={`tel:${tel}`} className="inline-flex items-center gap-1.5 font-semibold text-white hover:underline">
               <Phone className="size-3.5" /> {t(lang, "hotline")}: <span dir="ltr">{settings.hotline}</span>
-            </a>
-            <a href={`https://wa.me/${tel.replace("+", "")}`} className="hidden items-center gap-1.5 hover:text-white sm:inline-flex">
+            </a>}
+            {topbar.whatsapp && <a href={`https://wa.me/${tel.replace("+", "")}`} className="hidden items-center gap-1.5 hover:text-white sm:inline-flex">
               <MessageCircle className="size-3.5" /> WhatsApp / Viber
-            </a>
+            </a>}
           </div>
           <div className="flex items-center gap-2">
-            {f.on("site.a11y") && <A11yControls />}
-            {settings.dhivehiEnabled !== "false" && <LangSwitch lang={lang} />}
+            {topbar.a11y && <A11yControls />}
+            {topbar.language && <LangSwitch lang={lang} />}
           </div>
         </div>
       </div>}

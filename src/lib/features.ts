@@ -29,8 +29,11 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
   {
     id: "site", title: "Public website: header & footer", desc: "Parts shown on every public page.",
     items: [
-      { key: "site.topbar", label: "Top bar (hotline, WhatsApp, text size, language)" },
-      { key: "site.a11y", label: "Text size & contrast buttons", needs: ["site.topbar"] },
+      { key: "site.topbar", label: "Top bar (hotline, WhatsApp, text size, language)", desc: "The whole dark strip above the header. Its parts can also be hidden one by one below." },
+      { key: "site.hotline", label: "Top bar: help line number", needs: ["site.topbar"] },
+      { key: "site.whatsapp", label: "Top bar: WhatsApp / Viber link", needs: ["site.topbar"] },
+      { key: "site.a11y", label: "Top bar: text size & contrast buttons", needs: ["site.topbar"] },
+      { key: "site.language", label: "Top bar: language switch (EN / ދިވެހި)", desc: "Hiding it means visitors can't change the language. To stop offering Dhivehi altogether, use Site settings.", needs: ["site.topbar"] },
       { key: "site.portalButton", label: "“Log in / My portal” button in the header" },
       { key: "site.newsletter", label: "Newsletter sign-up in the footer" },
       { key: "site.reactions", label: "Reactions (👍 👎 ❤️) on featured articles and columns" },
