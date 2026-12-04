@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Trash2, Trophy, Lock } from "lucide-react";
 import { db } from "@/lib/db";
 import { flushBallots } from "@/lib/ballots";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { phaseOf, eligibleWhere, tally } from "@/lib/elections";
 import { toLocalInput } from "@/lib/dates";
 import { formatDateTime } from "@/lib/utils";
@@ -15,7 +15,7 @@ import { ElectionForm, PositionForm, CandidateForm } from "@/components/election
 export const dynamic = "force-dynamic";
 
 export default async function ElectionAdmin({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
-  await requireRole(["ADMIN"], "/admin");
+  await requireAccess("elections", "/admin");
   const [{ id }, { error }] = await Promise.all([params, searchParams]);
   {
     const basic = await db.election.findUnique({ where: { id }, select: { closesAt: true } });

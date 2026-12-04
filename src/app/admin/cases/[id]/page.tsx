@@ -2,20 +2,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Lock } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { updateCase } from "@/app/actions/admin";
 import { CASE_STATUSES, CASE_TYPES, labelOf } from "@/lib/constants";
 import { formatDateTime } from "@/lib/utils";
 import { Avatar, Card, CardHeader, Field, PageHeader, Select, StatusBadge } from "@/components/ui";
 import { StaffReplyForm } from "@/components/admin/forms";
 import { SubmitButton } from "@/components/submit-button";
+import { staffIdsWithAccess } from "@/lib/staff-access";
 
 export default async function CaseAdmin({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER"], "/admin");
+  await requireAccess("cases", "/admin");
   const { id } = await params;
   const [c, staff] = await Promise.all([
     db.case.findUnique({ where: { id }, include: { member: true, messages: { include: { author: { select: { name: true, role: true, title: true } } }, orderBy: { createdAt: "asc" } } } }),
-    db.user.findMany({ where: { role: { in: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER"] }, active: true }, select: { id: true, name: true } }),
+    db.user.findMany({ where: { id: { in: await staffIdsWithAccess("cases") } }, select: { id: true, name: true } }),
   ]);
   if (!c) notFound();
   return (

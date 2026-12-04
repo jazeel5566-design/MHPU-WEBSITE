@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { featureForPath, featureOn, offPageFor } from "@/lib/features";
-import { PORTAL_ACCESS } from "@/lib/constants";
+import { PORTAL_ACCESS, STAFF_ROLES } from "@/lib/constants";
 
 // Switched-off features, cached briefly per server instance (the middleware can't query the database).
 let offCache: { at: number; disabled: Set<string> } | null = null;
@@ -18,8 +18,10 @@ async function disabledFeatures(req: NextRequest): Promise<Set<string>> {
 }
 
 const RULES: [string, string[]][] = [
-  ["/admin", ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"]],
-  ["/editorial", ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR", "TREASURER"]], // Treasurer: Photo stories only (each page checks)
+  // Staff only. A login's access comes from several roles (some made by admins), so each portal
+  // layout, page and action checks the exact access against the database.
+  ["/admin", STAFF_ROLES],
+  ["/editorial", STAFF_ROLES],
   // Any login linked to a member record, staff included (the page checks the link).
   ["/members", PORTAL_ACCESS.members],
 ];

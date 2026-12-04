@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { toggleMessage } from "@/app/actions/admin";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
@@ -8,7 +8,7 @@ import { SubmitButton } from "@/components/submit-button";
 export const dynamic = "force-dynamic";
 
 export default async function Inbox() {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER"], "/admin");
+  await requireAccess("cases", "/admin");
   const [msgs, subs] = await Promise.all([db.contactMessage.findMany({ orderBy: [{ handled: "asc" }, { createdAt: "desc" }], take: 100 }), db.subscriber.count()]);
   return (
     <div>

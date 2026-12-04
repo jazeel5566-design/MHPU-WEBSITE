@@ -1,10 +1,10 @@
-import { requireRole } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { ButtonLink, Card, PageHeader } from "@/components/ui";
 import { SettingsForm } from "@/components/admin/forms";
 
 export default async function SettingsPage() {
-  await requireRole(["ADMIN"], "/admin");
+  await requireAdmin("/admin");
   const s = await getSettings();
   return (
     <div>

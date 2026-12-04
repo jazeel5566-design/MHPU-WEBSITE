@@ -15,8 +15,8 @@ export default async function TwoFactorSetupPage() {
   const s = await setupSubject();
   if (!s) redirect("/login?expired=1");
   const { user } = s;
-  if (!isStaffRole(user.role)) redirect(homeFor(user.role));
-  if (user.totpEnabledAt) redirect(s.mode === "pending" ? "/login/two-factor" : homeFor(user.role));
+  if (!isStaffRole(user.role)) redirect(homeFor(user));
+  if (user.totpEnabledAt) redirect(s.mode === "pending" ? "/login/two-factor" : homeFor(user));
 
   // Keep the same key while setup is unfinished, so a reload doesn't break a half-scanned code.
   let secret = user.totpSecret ? decryptSecret(user.totpSecret) : null;

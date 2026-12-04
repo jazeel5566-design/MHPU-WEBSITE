@@ -5,21 +5,19 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess, requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str, optStr } from "@/lib/utils";
 import { DEFAULT_SETTINGS, getSettings } from "@/lib/settings";
-import { ROLES, APPLICATION_APPROVERS, MEMBER_EDITORS, SITE_PHOTO_EDITORS } from "@/lib/constants";
+import { ROLES, ROLE_LABELS, STAFF_ROLES } from "@/lib/constants";
 import { removeApplicationFiles, saveImage } from "@/lib/storage";
 import { SITE_PHOTOS, settingKey, type SitePhotoKey } from "@/lib/site-photos";
 import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
 import { unionNumberFor } from "@/lib/unions";
 import { sendEmail } from "@/lib/email";
+import { AREA_KEYS, isAdmin } from "@/lib/access";
 
 export type AState = { ok?: boolean; error?: string; message?: string; tempPassword?: string };
-
-const ADMIN = ["ADMIN"] as const;
-const STAFF = ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER"] as const;
 
 function tempPassword() {
   // Readable, no ambiguous characters
@@ -62,7 +60,7 @@ async function sendApprovalEmail(app: { fullName: string; email: string; referen
 }
 
 export async function approveApplication(_: AState, fd: FormData): Promise<AState> {
-  const admin = await requireRole([...APPLICATION_APPROVERS], "/admin");
+  const admin = await requireAccess("applications", "/admin");
   const app = await db.application.findUnique({ where: { id: str(fd, "id") } });
   if (!app || app.status !== "PENDING") return { error: "Application not found or already processed." };
   if (await db.user.findUnique({ where: { email: app.email } })) return { error: `An account already exists for ${app.email}.` };
@@ -107,7 +105,7 @@ export async function approveApplication(_: AState, fd: FormData): Promise<AStat
 }
 
 export async function rejectApplication(fd: FormData) {
-  const admin = await requireRole([...APPLICATION_APPROVERS], "/admin");
+  const admin = await requireAccess("applications", "/admin");
   const id = str(fd, "id");
   await db.application.update({ where: { id }, data: { status: "REJECTED", reviewedAt: new Date(), receivedBy: admin.name, reviewNote: optStr(fd, "note") } });
   await audit(admin.id, "application_reject", "Application", id);
@@ -117,7 +115,7 @@ export async function rejectApplication(fd: FormData) {
 /** Permanently delete an application and the applicant's ID copy + signature
  *  (spam, duplicates, or a data-removal request). Member records are not affected. */
 export async function deleteApplication(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   const app = await db.application.findUnique({ where: { id: str(fd, "id") } });
   if (!app) return;
   await removeApplicationFiles([app.idDocFile, app.signatureFile, app.paymentSlipFile]);
@@ -129,13 +127,13 @@ export async function deleteApplication(fd: FormData) {
 // ─── Members ────────────────────────────────────────────────────────
 
 export async function updateMember(_: AState, fd: FormData): Promise<AState> {
-  const admin = await requireRole([...MEMBER_EDITORS], "/admin");
+  const admin = await requireAccess("membersEdit", "/admin");
   const id = str(fd, "id");
   const m = await db.member.findUnique({ where: { id }, include: { user: { select: { email: true, role: true } } } });
   if (!m) return { error: "Member not found." };
   // A member whose login is also a staff account: only the Administrator may change that login
   // (switch it off, change its email or title) through the member record.
-  const touchLogin = !!m.userId && (admin.role === "ADMIN" || m.user?.role === "MEMBER");
+  const touchLogin = !!m.userId && (isAdmin(admin) || m.user?.role === "MEMBER");
   const status = str(fd, "status");
   const paid = str(fd, "duesPaidUntil");
   const joined = str(fd, "joinedAt");
@@ -169,7 +167,7 @@ export async function updateMember(_: AState, fd: FormData): Promise<AState> {
 
 /** A staff member has checked and corrected an imported/flagged record. */
 export async function markReviewed(fd: FormData) {
-  const staff = await requireRole([...MEMBER_EDITORS], "/admin");
+  const staff = await requireAccess("membersEdit", "/admin");
   const id = str(fd, "id");
   const m = await db.member.findUnique({ where: { id }, select: { reviewNote: true, notes: true } });
   if (!m) return;
@@ -180,7 +178,7 @@ export async function markReviewed(fd: FormData) {
 }
 
 export async function recordPayment(_: AState, fd: FormData): Promise<AState> {
-  const admin = await requireRole(["ADMIN", "TREASURER"], "/admin");
+  const admin = await requireAccess("membersEdit", "/admin");
   const memberId = str(fd, "memberId");
   const amount = Number(str(fd, "amount"));
   const months = Math.max(1, Number(str(fd, "months")) || 1);
@@ -210,7 +208,7 @@ export async function recordPayment(_: AState, fd: FormData): Promise<AState> {
 }
 
 export async function resetPassword(_: AState, fd: FormData): Promise<AState> {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   const userId = str(fd, "userId");
   const u = await db.user.findUnique({ where: { id: userId } });
   if (!u) return { error: "No login account." };
@@ -223,7 +221,7 @@ export async function resetPassword(_: AState, fd: FormData): Promise<AState> {
 // ─── Cases ──────────────────────────────────────────────────────────
 
 export async function updateCase(fd: FormData) {
-  const staff = await requireRole([...STAFF], "/admin");
+  const staff = await requireAccess("cases", "/admin");
   const id = str(fd, "id");
   const status = str(fd, "status");
   const c = await db.case.findUnique({ where: { id } });
@@ -238,7 +236,7 @@ export async function updateCase(fd: FormData) {
 }
 
 export async function staffReply(_: AState, fd: FormData): Promise<AState> {
-  const staff = await requireRole([...STAFF], "/admin");
+  const staff = await requireAccess("cases", "/admin");
   const caseId = str(fd, "caseId");
   const body = str(fd, "body");
   if (body.length < 2) return { error: "Write a message first." };
@@ -257,7 +255,7 @@ export async function staffReply(_: AState, fd: FormData): Promise<AState> {
 // ─── Ballots ────────────────────────────────────────────────────────
 
 export async function createBallot(_: AState, fd: FormData): Promise<AState> {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAccess("elections", "/admin");
   const title = str(fd, "title");
   const question = str(fd, "question");
   const options = str(fd, "options").split("\n").map((s) => s.trim()).filter(Boolean);
@@ -275,7 +273,7 @@ export async function createBallot(_: AState, fd: FormData): Promise<AState> {
 }
 
 export async function deleteBallot(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAccess("elections", "/admin");
   const id = str(fd, "id");
   await db.ballotPendingVote.deleteMany({ where: { ballotId: id } });
   await db.ballot.delete({ where: { id } });
@@ -286,7 +284,7 @@ export async function deleteBallot(fd: FormData) {
 // ─── Affiliates ─────────────────────────────────────────────────────
 
 export async function saveAffiliate(_: AState, fd: FormData): Promise<AState> {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAccess("unions", "/admin");
   const id = optStr(fd, "id");
   const name = str(fd, "name");
   const shortName = str(fd, "shortName");
@@ -299,7 +297,7 @@ export async function saveAffiliate(_: AState, fd: FormData): Promise<AState> {
 }
 
 export async function deleteAffiliate(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAccess("unions", "/admin");
   const id = str(fd, "id");
   if (await db.election.count({ where: { affiliateId: id } })) return; // keep unions that have election history
   await db.member.updateMany({ where: { affiliateId: id }, data: { affiliateId: null } });
@@ -311,7 +309,7 @@ export async function deleteAffiliate(fd: FormData) {
 // ─── Staff users ────────────────────────────────────────────────────
 
 export async function createStaff(_: AState, fd: FormData): Promise<AState> {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   const email = str(fd, "email").toLowerCase();
   const name = str(fd, "name");
   const role = str(fd, "role");
@@ -325,8 +323,11 @@ export async function createStaff(_: AState, fd: FormData): Promise<AState> {
   return { ok: true, message: `Account created for ${name}. Share these login details securely:`, tempPassword: `${email} / ${pw}` };
 }
 
+/** Back to Staff & roles with a message, e.g. toUsers("error=…", "#roles"). */
+const toUsers = (q: string, hash = ""): never => redirect(`/admin/users?${q}${hash}`);
+
 export async function updateStaff(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   const id = str(fd, "id");
   const title = optStr(fd, "title");
   if (id === admin.id) { // you can change your own title, but not demote/deactivate yourself
@@ -335,18 +336,56 @@ export async function updateStaff(fd: FormData) {
     return;
   }
   const role = str(fd, "role");
-  const before = await db.user.findUnique({ where: { id }, select: { role: true, active: true } });
+  if (!(STAFF_ROLES as readonly string[]).includes(role)) toUsers("error=" + encodeURIComponent("Choose a staff role."));
+  const before = await db.user.findUnique({ where: { id }, select: { role: true, active: true, extraRoles: true, customRoleIds: true } });
   const active = fd.get("active") === "on";
+  // More roles: other built-in roles, and roles made under Roles. The main role is not repeated.
+  const extraRoles = [...new Set(fd.getAll("extraRoles").map(String))].filter((r) => (STAFF_ROLES as readonly string[]).includes(r) && r !== role && r !== "STAFF");
+  const known = new Set((await db.staffRole.findMany({ select: { id: true } })).map((r) => r.id));
+  const customRoleIds = [...new Set(fd.getAll("customRoles").map(String))].filter((r) => known.has(r));
   const changed = before && (before.role !== role || before.active !== active);
-  await db.user.update({ where: { id }, data: { role, title, active, ...(changed ? { sessionVersion: { increment: 1 } } : {}) } });
-  await audit(admin.id, "user_update", "User", id, role);
+  await db.user.update({ where: { id }, data: { role, title, active, extraRoles, customRoleIds, ...(changed ? { sessionVersion: { increment: 1 } } : {}) } });
+  const roleChanges = before && (before.extraRoles.join() !== extraRoles.join() || before.customRoleIds.join() !== customRoleIds.join());
+  await audit(admin.id, "user_update", "User", id, [role, ...extraRoles, ...customRoleIds.map((c) => `custom:${c}`)].join(", ") + (roleChanges ? " (roles changed)" : ""));
   revalidatePath("/admin/users");
+}
+
+/** Create or edit a role made by an admin: a name and the access areas it gives. */
+export async function saveStaffRole(fd: FormData) {
+  const admin = await requireAdmin("/admin");
+  const id = optStr(fd, "id");
+  const name = str(fd, "name").replace(/\s+/g, " ").trim();
+  const areas = [...new Set(fd.getAll("areas").map(String))].filter((a) => AREA_KEYS.has(a));
+  if (name.length < 2 || name.length > 40) toUsers("error=" + encodeURIComponent("Give the role a name (2–40 characters)."), "#roles");
+  if (Object.values(ROLE_LABELS).some((l) => l.toLowerCase() === name.toLowerCase())) toUsers("error=" + encodeURIComponent(`"${name}" is already a built-in role.`), "#roles");
+  const clash = await db.staffRole.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } });
+  if (clash) toUsers("error=" + encodeURIComponent(`There's already a role called "${clash.name}".`), "#roles");
+  const r = id ? await db.staffRole.update({ where: { id }, data: { name, areas } }) : await db.staffRole.create({ data: { name, areas } });
+  await audit(admin.id, id ? "role_update" : "role_create", "StaffRole", r.id, `${name}: ${areas.join(", ") || "no access"}`);
+  revalidatePath("/admin", "layout");
+  redirect("/admin/users?saved=" + encodeURIComponent(name) + "#roles");
+}
+
+/** Delete a role made by an admin; staff who had it simply lose that access. */
+export async function deleteStaffRole(fd: FormData) {
+  const admin = await requireAdmin("/admin");
+  const id = str(fd, "id");
+  const r = await db.staffRole.findUnique({ where: { id } });
+  if (!r) redirect("/admin/users#roles");
+  const holders = await db.user.findMany({ where: { customRoleIds: { has: id } }, select: { id: true, customRoleIds: true } });
+  await db.$transaction([
+    ...holders.map((u) => db.user.update({ where: { id: u.id }, data: { customRoleIds: u.customRoleIds.filter((c) => c !== id) } })),
+    db.staffRole.delete({ where: { id } }),
+  ]);
+  await audit(admin.id, "role_delete", "StaffRole", id, `${r.name} (held by ${holders.length})`);
+  revalidatePath("/admin", "layout");
+  redirect("/admin/users?roleDeleted=" + encodeURIComponent(r.name) + "#roles");
 }
 
 /** Link a staff login to the person's member record, so one login opens their portals and their membership.
  *  The member's separate member-only login (if any) is switched off, not deleted; unlinking switches it back on. */
 export async function linkStaffMember(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   const id = str(fd, "id");
   const no = str(fd, "membershipNo").toUpperCase().replace(/\s+/g, "");
   const back = (q: string) => redirect(`/admin/users?${q}`);
@@ -366,7 +405,7 @@ export async function linkStaffMember(fd: FormData) {
 }
 
 export async function unlinkStaffMember(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   const id = str(fd, "id");
   const staff = await db.user.findUnique({ where: { id }, include: { member: true } });
   if (!staff?.member || staff.role === "MEMBER") redirect("/admin/users");
@@ -387,7 +426,7 @@ export async function unlinkStaffMember(fd: FormData) {
 /** Permanently delete a staff account. Blocked when the person has authored
  *  articles or case messages (that history must stay attributed) — deactivate instead. */
 export async function deleteStaff(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   const id = str(fd, "id");
   const back = (q: string) => redirect(`/admin/users?${q}`);
   if (id === admin.id) back("error=" + encodeURIComponent("You can't delete your own account."));
@@ -413,7 +452,7 @@ export async function deleteStaff(fd: FormData) {
 
 /** Permanently delete a member: their record, portal login, cases, dues history, RSVPs and votes. */
 export async function deleteMember(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   const id = str(fd, "id");
   const m = await db.member.findUnique({ where: { id }, include: { user: { select: { id: true, role: true, _count: { select: { posts: true } } } } } });
   if (!m) redirect("/admin/members");
@@ -440,7 +479,7 @@ export type PhotoState = { ok?: boolean; error?: string };
 
 /** Replace one of the site's built-in photos. The upload also goes into the Media library. */
 export async function uploadSitePhoto(_: PhotoState, fd: FormData): Promise<PhotoState> {
-  const admin = await requireRole([...SITE_PHOTO_EDITORS], "/admin");
+  const admin = await requireAccess("sitePhotos", "/admin");
   const key = str(fd, "key") as SitePhotoKey;
   if (!(key in SITE_PHOTOS)) return { error: "Unknown photo slot." };
   const file = fd.get("file");
@@ -458,7 +497,7 @@ export async function uploadSitePhoto(_: PhotoState, fd: FormData): Promise<Phot
 }
 
 export async function resetSitePhoto(fd: FormData) {
-  const admin = await requireRole([...SITE_PHOTO_EDITORS], "/admin");
+  const admin = await requireAccess("sitePhotos", "/admin");
   const key = str(fd, "key") as SitePhotoKey;
   if (!(key in SITE_PHOTOS)) return;
   await db.setting.deleteMany({ where: { key: settingKey(key) } });
@@ -467,7 +506,7 @@ export async function resetSitePhoto(fd: FormData) {
 }
 
 export async function saveSettings(_: AState, fd: FormData): Promise<AState> {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   const CHECKBOXES = ["alertEnabled", "dhivehiEnabled", "singleLanguageBoth", "paymentsEnabled", "smsEnabled", "remindersEnabled"];
   // Only save what this form sends (dues collection is managed on the Finance page).
   const keys = Object.keys(DEFAULT_SETTINGS).filter((k) => CHECKBOXES.includes(k) || fd.has(k));
@@ -488,7 +527,7 @@ const setSetting = (key: string, value: string) => db.setting.upsert({ where: { 
 
 /** Start collecting dues from every member from a chosen date. Reminders go out `reminderDaysBefore` (3) days ahead. */
 export async function startDuesCollection(_: AState, fd: FormData): Promise<AState> {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   const date = str(fd, "startDate");
   const start = new Date(date);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(+start)) return { error: "Choose the date dues collection starts." };
@@ -506,14 +545,14 @@ export async function startDuesCollection(_: AState, fd: FormData): Promise<ASta
 }
 
 export async function stopDuesCollection() {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAdmin("/admin");
   await setSetting("duesCollectionOn", "false");
   await audit(admin.id, "dues_collection_stop", "Setting", "duesCollectionOn");
   revalidatePath("/", "layout");
 }
 
 export async function toggleMessage(fd: FormData) {
-  await requireRole([...STAFF], "/admin");
+  await requireAccess("cases", "/admin");
   const id = str(fd, "id");
   const m = await db.contactMessage.findUnique({ where: { id } });
   if (m) await db.contactMessage.update({ where: { id }, data: { handled: !m.handled } });
@@ -521,7 +560,7 @@ export async function toggleMessage(fd: FormData) {
 }
 
 export async function goToMember(fd: FormData) {
-  await requireRole([...STAFF], "/admin");
+  await requireAccess("cases", "/admin");
   const q = str(fd, "q");
   redirect(`/admin/members?q=${encodeURIComponent(q)}`);
 }

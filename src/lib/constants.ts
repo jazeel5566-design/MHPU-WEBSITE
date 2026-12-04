@@ -3,7 +3,9 @@ export const MIN_PASSWORD_LENGTH = 8;
 /** Staff accounts can see members' personal data, so they need longer passwords. */
 export const MIN_STAFF_PASSWORD_LENGTH = 10;
 
-export const ROLES = ["ADMIN", "PRESIDENT", "GENERAL_SECRETARY", "TREASURER", "EDITOR", "AUTHOR", "CASEWORKER", "MEMBER"] as const;
+export const ROLES = ["ADMIN", "PRESIDENT", "GENERAL_SECRETARY", "TREASURER", "EDITOR", "AUTHOR", "CASEWORKER", "STAFF", "MEMBER"] as const;
+/** Every login that isn't a plain member. */
+export const STAFF_ROLES = ROLES.filter((r) => r !== "MEMBER");
 
 /** President and General Secretary share the same rights: full editorial, casework + inbox, and approving applications. */
 export const OFFICERS = ["PRESIDENT", "GENERAL_SECRETARY"] as const;
@@ -19,6 +21,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   EDITOR: "Editor (can publish)",
   AUTHOR: "Author (writes drafts)",
   CASEWORKER: "Caseworker / Organiser",
+  STAFF: "Staff (access from the roles below)",
   MEMBER: "Member",
 };
 

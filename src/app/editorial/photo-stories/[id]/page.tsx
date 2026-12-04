@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, Trash2 } from "lucide-react";
-import { requireRole } from "@/lib/auth";
-import { PHOTO_STORY_EDITORS } from "@/lib/constants";
+import { requireAccess } from "@/lib/auth";
+
 import { getPhotoStories } from "@/lib/photo-stories";
 import { deletePhotoStory } from "@/app/actions/editorial";
 import { Card, CardHeader, PageHeader, buttonClass } from "@/components/ui";
@@ -12,7 +12,7 @@ import { PhotoStoryForm } from "@/components/editorial/photo-story-form";
 export const dynamic = "force-dynamic";
 
 export default async function EditPhotoStory({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
-  await requireRole([...PHOTO_STORY_EDITORS], "/editorial");
+  await requireAccess("photoStories", "/editorial");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const s = (await getPhotoStories()).find((x) => x.id === id);
   if (!s) notFound();

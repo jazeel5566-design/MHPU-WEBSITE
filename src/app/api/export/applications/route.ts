@@ -3,11 +3,12 @@ import { db } from "@/lib/db";
 import { getPortalUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { toCsv } from "@/lib/csv";
+import { isAdmin } from "@/lib/access";
 
 /** Same columns as the old Google Sheet "Responses" tab, plus the new ones. */
 export async function GET() {
   const user = await getPortalUser();
-  if (!user || user.role !== "ADMIN") return new NextResponse("Forbidden", { status: 403 });
+  if (!user || !isAdmin(user)) return new NextResponse("Forbidden", { status: 403 });
   const apps = await db.application.findMany({ orderBy: { createdAt: "asc" } });
   const members = await db.member.findMany({ where: { id: { in: apps.map((a) => a.memberId).filter((x): x is string => !!x) } }, select: { id: true, membershipNo: true } });
   const noOf = (id: string | null) => members.find((m) => m.id === id)?.membershipNo ?? "";

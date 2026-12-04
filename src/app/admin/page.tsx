@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { APPLICATION_APPROVERS } from "@/lib/constants";
+
 import { Users, UserPlus, LifeBuoy, Wallet, ArrowRight, ClipboardCheck } from "lucide-react";
 import { db } from "@/lib/db";
 import { duesCollection, overdueWhere } from "@/lib/dues";
-import { requireRole } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
 import { mvr, timeAgo } from "@/lib/utils";
 import { Card, CardHeader, PageHeader, StatCard, StatusBadge } from "@/components/ui";
+import { can, isAdmin, homeFor } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
-  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"], "/admin");
-  if (user.role === "TREASURER") redirect("/admin/finance");
+  const user = await requirePortal("admin", "/admin");
+  if (homeFor(user) === "/admin/finance") redirect("/admin/finance"); // finance-only staff, like the Treasurer
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const yearAgo = new Date(now.getFullYear(), now.getMonth() - 11, 1);
@@ -56,7 +57,7 @@ export default async function AdminHome() {
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link href="/admin/members?status=ACTIVE"><StatCard label="Active members" value={active.toLocaleString()} sub={`${total.toLocaleString()} on record · ${lapsed} dues overdue`} icon={<Users className="size-5" />} /></Link>
-        {(APPLICATION_APPROVERS as readonly string[]).includes(user.role) && <Link href="/admin/applications"><StatCard label="Pending applications" value={pending} sub="Awaiting verification" icon={<UserPlus className="size-5" />} tone="amber" /></Link>}
+        {can(user, "applications") && <Link href="/admin/applications"><StatCard label="Pending applications" value={pending} sub="Awaiting verification" icon={<UserPlus className="size-5" />} tone="amber" /></Link>}
         <Link href="/admin/cases"><StatCard label="Open cases" value={openCases} sub={`${myCases} assigned to you`} icon={<LifeBuoy className="size-5" />} tone="coral" /></Link>
         <StatCard label="Dues this month" value={mvr(duesMonth._sum.amount ?? 0)} sub="Recorded payments" icon={<Wallet className="size-5" />} tone="violet" />
       </div>
@@ -114,7 +115,7 @@ export default async function AdminHome() {
         </div>
       </div>
 
-      {user.role === "ADMIN" && (
+      {isAdmin(user) && (
         <Card>
           <CardHeader title="Recent activity" action={<Link href="/admin/audit" className="text-sm font-semibold text-brand-700">Audit log</Link>} />
           <ul className="divide-y divide-line text-sm">

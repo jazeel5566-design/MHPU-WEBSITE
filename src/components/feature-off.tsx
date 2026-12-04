@@ -3,6 +3,7 @@ import { ALL_FEATURES } from "@/lib/features";
 import { getCurrentUser } from "@/lib/auth";
 import { ButtonLink } from "@/components/ui";
 import { getT } from "@/lib/i18n";
+import { isAdmin } from "@/lib/access";
 
 /** Shown in place of a page the admin has switched off. */
 export async function FeatureOff({ f, home }: { f?: string; home: string }) {
@@ -16,7 +17,7 @@ export async function FeatureOff({ f, home }: { f?: string; home: string }) {
       <p className="mt-2 text-muted">{T("It has been switched off for now. Please contact the MHPU office if you need help.")}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         <ButtonLink href={home} variant="outline">{T("Go back")}</ButtonLink>
-        {user?.role === "ADMIN" && <ButtonLink href="/admin/features">Admin: switch {feature ? `“${feature.label}”` : "it"} back on</ButtonLink>}
+        {isAdmin(user) && <ButtonLink href="/admin/features">Admin: switch {feature ? `“${feature.label}”` : "it"} back on</ButtonLink>}
       </div>
     </div>
   );

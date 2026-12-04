@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { getPortalUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { readApplicationFile, mimeFor } from "@/lib/storage";
-import { DUES_APPROVERS } from "@/lib/constants";
+
+import { can } from "@/lib/access";
 
 /** A dues transfer slip: dues approvers, or the member who uploaded it. Never cached; staff views are audited. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -11,7 +12,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!user) return new NextResponse("Forbidden", { status: 403 });
   const { id } = await params;
   const sub = await db.duesSubmission.findUnique({ where: { id }, select: { memberId: true, slipFile: true } });
-  const approver = (DUES_APPROVERS as readonly string[]).includes(user.role);
+  const approver = can(user, "dues");
   if (!sub || !sub.slipFile || !(approver || user.member?.id === sub.memberId)) return new NextResponse("Not found", { status: 404 });
   try {
     const buf = await readApplicationFile(sub.slipFile);

@@ -5,10 +5,11 @@ import { Logo } from "@/components/logo";
 import { Avatar } from "@/components/ui";
 import { NavLink } from "@/components/nav-link";
 import { MobileNav } from "@/components/mobile-nav";
-import { ROLE_LABELS, type Role } from "@/lib/constants";
+
 import { features } from "@/lib/features-server";
 import { formatDate } from "@/lib/utils";
 import { needsTwoFactorSetup, TWO_FACTOR_REQUIRED_FROM } from "@/lib/two-factor-policy";
+import { canUseAdmin, canUseEditorial, roleNames } from "@/lib/access";
 
 export type NavItem = { href: string; label: string; icon: React.ElementType; exact?: boolean; badge?: number };
 export type NavGroup = { title?: string; items: NavItem[] };
@@ -22,7 +23,7 @@ const ACCENT = {
 export async function PortalShell({ portal, groups: allGroups, user, children, switcher }: {
   portal: keyof typeof ACCENT;
   groups: NavGroup[];
-  user: { name: string; role: string; email: string; title?: string | null; totpEnabledAt?: Date | null };
+  user: { name: string; role: string; email: string; title?: string | null; totpEnabledAt?: Date | null; extraRoles?: string[]; customRoleNames?: string[] };
   children: React.ReactNode;
   switcher?: { href: string; label: string }[];
 }) {
@@ -71,7 +72,7 @@ export async function PortalShell({ portal, groups: allGroups, user, children, s
           <Avatar name={user.name} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{user.name}</div>
-            <div className="truncate text-xs text-muted" title={ROLE_LABELS[user.role as Role] ?? user.role}>{user.title || ROLE_LABELS[user.role as Role] || user.role}</div>
+            <div className="truncate text-xs text-muted" title={roleNames(user).join(" · ")}>{user.title || roleNames(user)[0]}</div>
           </div>
           <form action={logout}>
             <button className="grid size-9 place-items-center rounded-lg text-muted hover:bg-sand-100 hover:text-ink" aria-label="Sign out" title="Sign out"><LogOut className="size-4" /></button>
@@ -104,12 +105,12 @@ export async function PortalShell({ portal, groups: allGroups, user, children, s
 }
 
 /** hasMember: the login is linked to a member record, so it can open the member portal whatever its role. */
-export function portalSwitcher(role: string, current: string, hasMember = false) {
+export function portalSwitcher(user: { role: string; extraRoles?: string[]; access?: string[] }, current: string, hasMember = false) {
   const all = [
-    { href: "/admin", label: "Admin", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"] },
-    { href: "/editorial", label: "Editorial", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR", "TREASURER"] },
-    { href: "/members", label: "My membership", roles: hasMember ? [role] : [] },
-    { href: "/", label: "Public website", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "TREASURER", "EDITOR", "AUTHOR", "CASEWORKER", "MEMBER"] },
+    { href: "/admin", label: "Admin", show: canUseAdmin(user) },
+    { href: "/editorial", label: "Editorial", show: canUseEditorial(user) },
+    { href: "/members", label: "My membership", show: hasMember },
+    { href: "/", label: "Public website", show: true },
   ];
-  return all.filter((p) => p.roles.includes(role) && p.href !== current).map(({ href, label }) => ({ href, label }));
+  return all.filter((p) => p.show && p.href !== current).map(({ href, label }) => ({ href, label }));
 }

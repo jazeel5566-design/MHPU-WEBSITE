@@ -3,12 +3,13 @@ import { db } from "@/lib/db";
 import { getPortalUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { readApplicationFile, mimeFor } from "@/lib/storage";
-import { APPLICATION_APPROVERS } from "@/lib/constants";
+
+import { can } from "@/lib/access";
 
 /** Applicant ID copies, signatures and payment slips: application approvers only, never cached, every view audited. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string; kind: string }> }) {
   const user = await getPortalUser();
-  if (!user || !(APPLICATION_APPROVERS as readonly string[]).includes(user.role)) return new NextResponse("Forbidden", { status: 403 });
+  if (!user || !can(user, "applications")) return new NextResponse("Forbidden", { status: 403 });
   const { id, kind } = await params;
   const app = await db.application.findUnique({ where: { id } });
   const file = kind === "id" ? app?.idDocFile : kind === "signature" ? app?.signatureFile : kind === "slip" ? app?.paymentSlipFile : null;

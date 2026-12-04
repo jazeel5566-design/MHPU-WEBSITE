@@ -3,10 +3,11 @@ import { db } from "@/lib/db";
 import { getPortalUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { toCsv } from "@/lib/csv";
+import { isAdmin } from "@/lib/access";
 
 export async function GET(req: Request) {
   const user = await getPortalUser();
-  if (!user || user.role !== "ADMIN") return new NextResponse("Forbidden", { status: 403 });
+  if (!user || !isAdmin(user)) return new NextResponse("Forbidden", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const members = await db.member.findMany({
     where: { ...(sp.get("status") ? { status: sp.get("status")! } : {}), ...(sp.get("profession") ? { profession: sp.get("profession")! } : {}), ...(sp.get("atoll") ? { atoll: sp.get("atoll")! } : {}), ...(sp.get("union") ? { affiliateId: sp.get("union") === "none" ? null : sp.get("union")! } : {}) },

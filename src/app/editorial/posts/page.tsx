@@ -1,34 +1,35 @@
 import Link from "next/link";
 import { PenSquare, Search } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { POST_CATEGORIES, labelOf } from "@/lib/constants";
 import { timeAgo, cn } from "@/lib/utils";
 import { ButtonLink, Card, PageHeader, StatusBadge, Table, Th, Td, Badge, EmptyState, Notice } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { importOldWebsiteArticles } from "@/app/actions/editorial";
 import { missingLegacyPosts } from "@/lib/legacy-news";
+import { can } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 const TABS = ["ALL", "DRAFT", "IN_REVIEW", "SCHEDULED", "PUBLISHED", "ARCHIVED"];
 
 export default async function PostsList({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; deleted?: string; imported?: string }> }) {
   const sp = await searchParams;
-  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"], "/editorial");
+  const user = await requireAccess("write", "/editorial");
   const status = sp.status && sp.status !== "ALL" ? sp.status : undefined;
-  const scope = user.role === "AUTHOR" ? { authorId: user.id } : {};
+  const scope = can(user, "publish") ? {} : { authorId: user.id };
   const where = { ...scope, ...(status ? { status } : {}), ...(sp.q ? { title: { contains: sp.q, mode: "insensitive" as const } } : {}) };
   const [posts, counts] = await Promise.all([
     db.post.findMany({ where, include: { author: { select: { name: true } }, column: { select: { name: true } } }, orderBy: { updatedAt: "desc" }, take: 100 }),
     db.post.groupBy({ by: ["status"], where: scope, _count: true }),
   ]);
-  const publisher = ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"].includes(user.role);
+  const publisher = can(user, "publish");
   const legacy = publisher ? await missingLegacyPosts() : [];
   const countOf = (s: string) => s === "ALL" ? counts.reduce((a, c) => a + c._count, 0) : counts.find((c) => c.status === s)?._count ?? 0;
 
   return (
     <div>
-      <PageHeader title={user.role === "AUTHOR" ? "My articles" : "Articles"} actions={<ButtonLink href="/editorial/posts/new" variant="coral"><PenSquare className="size-4" /> New article</ButtonLink>} />
+      <PageHeader title={publisher ? "Articles" : "My articles"} actions={<ButtonLink href="/editorial/posts/new" variant="coral"><PenSquare className="size-4" /> New article</ButtonLink>} />
       {sp.deleted && <div className="mb-4"><Notice>Article deleted.</Notice></div>}
       {sp.imported && <div className="mb-4"><Notice>{sp.imported === "0" ? "Nothing to bring in — the old website's articles are already here." : `${sp.imported} article${sp.imported === "1" ? "" : "s"} from the old website published in News.`}</Notice></div>}
       {legacy.length > 0 && (

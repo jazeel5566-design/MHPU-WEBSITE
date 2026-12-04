@@ -1,16 +1,17 @@
 import { Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { deleteMedia } from "@/app/actions/editorial";
 import { Card, CardHeader, PageHeader, EmptyState } from "@/components/ui";
 import { MediaUpload } from "@/components/editorial/forms";
 import { CopyButton } from "@/components/editorial/copy-button";
 import { SubmitButton } from "@/components/submit-button";
+import { can } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
 export default async function MediaPage() {
-  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"], "/editorial");
+  const user = await requireAccess("write", "/editorial");
   const media = await db.media.findMany({ orderBy: { createdAt: "desc" }, include: { uploadedBy: { select: { name: true } } } });
   return (
     <div className="space-y-6">
@@ -27,7 +28,7 @@ export default async function MediaPage() {
                 <div className="text-muted">{m.uploadedBy?.name ?? "—"}</div>
                 <div className="flex items-center justify-between pt-1">
                   <CopyButton text={`![${m.alt ?? ""}](${m.url})`} label="Copy embed" />
-                  {user.role !== "AUTHOR" && <form action={deleteMedia}><input type="hidden" name="id" value={m.id} /><SubmitButton size="sm" variant="ghost" className="h-7 px-2 text-red-600" confirm="Delete this image?" aria-label="Delete"><Trash2 className="size-3.5" /></SubmitButton></form>}
+                  {can(user, "publish") && <form action={deleteMedia}><input type="hidden" name="id" value={m.id} /><SubmitButton size="sm" variant="ghost" className="h-7 px-2 text-red-600" confirm="Delete this image?" aria-label="Delete"><Trash2 className="size-3.5" /></SubmitButton></form>}
                 </div>
               </div>
             </Card>

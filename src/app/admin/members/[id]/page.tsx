@@ -3,9 +3,9 @@ import { getExtraProfessions } from "@/lib/professions";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
-import { CASE_TYPES, MEMBER_EDITORS, ROLE_LABELS, labelOf, type Role } from "@/lib/constants";
+import { CASE_TYPES, ROLE_LABELS, labelOf, type Role } from "@/lib/constants";
 import { formatDate, formatDateTime, mvr } from "@/lib/utils";
 import { Card, CardHeader, PageHeader, StatusBadge } from "@/components/ui";
 import { MemberEditForm, PaymentForm, ResetPasswordForm } from "@/components/admin/forms";
@@ -13,9 +13,10 @@ import { deleteMember, markReviewed } from "@/app/actions/admin";
 import { SubmitButton } from "@/components/submit-button";
 import { Notice } from "@/components/ui";
 import { Trash2, ClipboardCheck } from "lucide-react";
+import { can, isAdmin as isAdminUser } from "@/lib/access";
 
 export default async function MemberDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
-  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"], "/admin");
+  const user = await requireAccess("members", "/admin");
   const { id } = await params;
   const { error } = await searchParams;
   const [m, affiliates, s] = await Promise.all([
@@ -24,8 +25,8 @@ export default async function MemberDetail({ params, searchParams }: { params: P
     getSettings(),
   ]);
   if (!m) notFound();
-  const isAdmin = user.role === "ADMIN";
-  const canEdit = (MEMBER_EDITORS as readonly string[]).includes(user.role); // Administrator and Treasurer
+  const isAdmin = isAdminUser(user);
+  const canEdit = can(user, "membersEdit"); // Administrator and Treasurer, or a role with this access
   return (
     <div>
       <Link href="/admin/members" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4 rtl:rotate-180" /> Members</Link>
@@ -68,7 +69,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
               {[["Union number", m.unionMemberNo ?? "—"], ["Email", m.email || "—"], ["Phone", m.phone || "—"], ["Address", m.address ?? "—"], ["ID / passport", canEdit ? m.idNumber : m.idNumber.replace(/.(?=.{3})/g, "•")], ["Nationality", m.nationality], ["Location", [m.island, m.atoll].filter(Boolean).join(", ")], ["Last login", formatDateTime(m.user?.lastLoginAt)], ["Automatic payment", m.autopay ? `On · ${m.autopayMonths} month(s)${m.autopayCardLabel ? ` · ${m.autopayCardLabel}` : " · pay link by SMS"}` : "Off"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3 px-5 py-2.5"><dt className="text-muted">{k}</dt><dd className="break-all text-end font-medium">{v}</dd></div>)}
             </dl>
           </Card>
-          {(isAdmin || user.role === "TREASURER") && <Card><CardHeader title="Record a payment" /><div className="p-5"><PaymentForm memberId={m.id} dues={Number(s.monthlyDues) || 100} registrationFee={Number(s.registrationFee) || 100} /></div></Card>}
+          {canEdit && <Card><CardHeader title="Record a payment" /><div className="p-5"><PaymentForm memberId={m.id} dues={Number(s.monthlyDues) || 100} registrationFee={Number(s.registrationFee) || 100} /></div></Card>}
           <Card>
             <CardHeader title="Payment history" />
             <ul className="divide-y divide-line text-sm">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { CASE_STATUSES, CASE_TYPES, labelOf } from "@/lib/constants";
 import { timeAgo, cn } from "@/lib/utils";
 import { Card, PageHeader, Select, StatusBadge, Table, Td, Th, buttonClass, EmptyState } from "@/components/ui";
@@ -9,7 +9,7 @@ import { Card, PageHeader, Select, StatusBadge, Table, Td, Th, buttonClass, Empt
 export const dynamic = "force-dynamic";
 
 export default async function CasesAdmin({ searchParams }: { searchParams: Promise<{ status?: string; type?: string; mine?: string }> }) {
-  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER"], "/admin");
+  const user = await requireAccess("cases", "/admin");
   const sp = await searchParams;
   const status = sp.status ?? "ACTIVE";
   const where: Prisma.CaseWhereInput = {

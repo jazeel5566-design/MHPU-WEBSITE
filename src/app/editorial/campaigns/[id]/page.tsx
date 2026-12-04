@@ -2,14 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Trash2, ExternalLink } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { deleteCampaign } from "@/app/actions/editorial";
 import { PageHeader } from "@/components/ui";
 import { CampaignForm } from "@/components/editorial/forms";
 import { SubmitButton } from "@/components/submit-button";
 
 export default async function EditCampaign({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"], "/editorial");
+  await requireAccess("publish", "/editorial");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const c = await db.campaign.findUnique({ where: { id } });
   if (!c) notFound();

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader, Table, Td, Th } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Columns" };
 
 export default async function ColumnsAdmin() {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"], "/editorial");
+  await requireAccess("publish", "/editorial");
   const columns = await db.column.findMany({
     include: { writers: { select: { name: true }, orderBy: { name: "asc" } }, _count: { select: { posts: true } } },
     orderBy: [{ active: "desc" }, { createdAt: "asc" }],

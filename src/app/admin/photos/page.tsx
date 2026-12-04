@@ -1,5 +1,5 @@
-import { requireRole } from "@/lib/auth";
-import { SITE_PHOTO_EDITORS } from "@/lib/constants";
+import { requireAccess } from "@/lib/auth";
+
 import { SITE_PHOTOS, getSitePhotos, getCustomizedPhotoKeys, type SitePhotoKey } from "@/lib/site-photos";
 import { PageHeader } from "@/components/ui";
 import { SitePhotoCard } from "@/components/admin/site-photo-card";
@@ -8,7 +8,7 @@ export const metadata = { title: "Site photos" };
 export const dynamic = "force-dynamic";
 
 export default async function SitePhotosPage() {
-  await requireRole([...SITE_PHOTO_EDITORS], "/admin");
+  await requireAccess("sitePhotos", "/admin");
   const [photos, customized] = await Promise.all([getSitePhotos(), getCustomizedPhotoKeys()]);
   return (
     <div>

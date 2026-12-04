@@ -1,9 +1,9 @@
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { EventForm } from "@/components/editorial/forms";
 
 export default async function NewEvent() {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"], "/editorial");
+  await requireAccess("publish", "/editorial");
   return (
     <div>
       <PageHeader title="New event" />

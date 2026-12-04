@@ -3,19 +3,19 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { slugify, str, optStr } from "@/lib/utils";
 import { saveImage, saveDocument } from "@/lib/storage";
 import { getPhotoStories, savePhotoStories } from "@/lib/photo-stories";
 import { importLegacyPosts } from "@/lib/legacy-news";
-import { COLUMN_CATEGORY, COLUMN_PREFIX, EDITORIAL_BYLINE, PHOTO_STORY_EDITORS, PORTAL_ACCESS, POST_CATEGORIES } from "@/lib/constants";
+import { COLUMN_CATEGORY, COLUMN_PREFIX, EDITORIAL_BYLINE, POST_CATEGORIES } from "@/lib/constants";
+import { can } from "@/lib/access";
+import { staffIdsWithAccess } from "@/lib/staff-access";
 
 export type EState = { ok?: boolean; error?: string; message?: string };
 
-const STAFF = ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"] as const;
-const PUBLISHERS = ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"] as const;
-const canPublish = (role: string) => (PUBLISHERS as readonly string[]).includes(role);
+const canPublish = (user: Parameters<typeof can>[0]) => can(user, "publish");
 
 async function uniqueSlug(base: string, model: "post" | "campaign" | "column", excludeId?: string) {
   const root = slugify(base) || "untitled";
@@ -71,12 +71,12 @@ async function resolveSection(
   const column = await db.column.findUnique({ where: { id: columnId }, select: { active: true, writers: { where: { id: user.id }, select: { id: true } } } });
   if (!column) return { error: "Choose a section." };
   if (!column.active) return { error: "That column is closed. Choose another section." };
-  if (!canPublish(user.role) && column.writers.length === 0) return { error: "Only this column's writers can file articles in it." };
+  if (!canPublish(user) && column.writers.length === 0) return { error: "Only this column's writers can file articles in it." };
   return { category: COLUMN_CATEGORY, columnId };
 }
 
 export async function savePost(_: EState, fd: FormData): Promise<EState> {
-  const user = await requireRole([...STAFF], "/editorial");
+  const user = await requireAccess("write", "/editorial");
   // NB: never name a form field "id" in forms with named submit buttons — it
   // clobbers form.id in the DOM and React then drops the submitter's value.
   const id = optStr(fd, "postId");
@@ -88,15 +88,15 @@ export async function savePost(_: EState, fd: FormData): Promise<EState> {
 
   const existing = id ? await db.post.findUnique({ where: { id } }) : null;
   if (id && !existing) return { error: "Post not found." };
-  if (existing && !canPublish(user.role) && existing.authorId !== user.id) return { error: "You can only edit your own articles." };
-  if (existing && !canPublish(user.role) && ["PUBLISHED", "SCHEDULED"].includes(existing.status)) return { error: "This article is live. Ask an editor to make changes." };
-  if (["publish", "schedule", "unpublish", "archive", "return"].includes(intent) && !canPublish(user.role)) return { error: "Only editors can publish." };
+  if (existing && !canPublish(user) && existing.authorId !== user.id) return { error: "You can only edit your own articles." };
+  if (existing && !canPublish(user) && ["PUBLISHED", "SCHEDULED"].includes(existing.status)) return { error: "This article is live. Ask an editor to make changes." };
+  if (["publish", "schedule", "unpublish", "archive", "return"].includes(intent) && !canPublish(user)) return { error: "Only editors can publish." };
   const section = await resolveSection(r.data.category, existing, user);
   if ("error" in section) return section;
 
   // Byline: editors can credit another staff account, or "Editorial" to keep the name off the site
   // (the real author stays on record). Authors can't change it.
-  const byline = canPublish(user.role) ? optStr(fd, "byline") : null;
+  const byline = canPublish(user) ? optStr(fd, "byline") : null;
   let credit: { authorId?: string; hideAuthor?: boolean } = {};
   if (byline === EDITORIAL_BYLINE) credit = { hideAuthor: true };
   else if (byline) {
@@ -136,7 +136,7 @@ export async function savePost(_: EState, fd: FormData): Promise<EState> {
     bodyDv: optStr(fd, "bodyDv"),
     coverImage: optStr(fd, "coverImage"),
     tags: optStr(fd, "tags"),
-    featured: fd.get("featured") === "on" && canPublish(user.role),
+    featured: fd.get("featured") === "on" && canPublish(user),
     publishAt,
     status,
     publishedAt,
@@ -160,11 +160,11 @@ export async function savePost(_: EState, fd: FormData): Promise<EState> {
 }
 
 export async function deletePost(fd: FormData) {
-  const user = await requireRole([...STAFF], "/editorial");
+  const user = await requireAccess("write", "/editorial");
   const id = str(fd, "id");
   const p = await db.post.findUnique({ where: { id } });
   if (!p) redirect("/editorial/posts");
-  if (!canPublish(user.role) && (p.authorId !== user.id || p.status !== "DRAFT")) redirect(`/editorial/posts/${id}`);
+  if (!canPublish(user) && (p.authorId !== user.id || p.status !== "DRAFT")) redirect(`/editorial/posts/${id}`);
   await db.post.delete({ where: { id } });
   await audit(user.id, "post_delete", "Post", id, p.title);
   revalidateContent();
@@ -174,14 +174,15 @@ export async function deletePost(fd: FormData) {
 // ─── Newsroom columns ───────────────────────────────────────────────
 
 export async function saveColumn(_: EState, fd: FormData): Promise<EState> {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireAccess("publish", "/editorial");
   const id = optStr(fd, "columnId");
   const name = str(fd, "name");
   if (name.length < 3) return { error: "Add a column name (3+ characters)." };
   if (id && !(await db.column.findUnique({ where: { id }, select: { id: true } }))) return { error: "Column not found." };
   // Writers must be staff who can use the editorial portal.
   const writerIds = [...new Set(fd.getAll("writers").map(String))];
-  const writers = await db.user.findMany({ where: { id: { in: writerIds }, role: { in: PORTAL_ACCESS.editorial } }, select: { id: true } });
+  const canWrite = new Set(await staffIdsWithAccess("write"));
+  const writers = writerIds.filter((w) => canWrite.has(w)).map((id) => ({ id }));
   const data = {
     name,
     nameDv: optStr(fd, "nameDv"),
@@ -201,7 +202,7 @@ export async function saveColumn(_: EState, fd: FormData): Promise<EState> {
 
 /** Only an empty column can be deleted; one with articles is closed instead, so its articles keep their home. */
 export async function deleteColumn(fd: FormData) {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireAccess("publish", "/editorial");
   const id = str(fd, "id");
   const c = await db.column.findUnique({ where: { id }, include: { _count: { select: { posts: true } } } });
   if (!c) redirect("/editorial/columns");
@@ -215,7 +216,7 @@ export async function deleteColumn(fd: FormData) {
 // ─── Campaigns ──────────────────────────────────────────────────────
 
 export async function saveCampaign(_: EState, fd: FormData): Promise<EState> {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireAccess("publish", "/editorial");
   const id = optStr(fd, "id");
   const title = str(fd, "title");
   const summary = str(fd, "summary");
@@ -242,7 +243,7 @@ export async function saveCampaign(_: EState, fd: FormData): Promise<EState> {
 }
 
 export async function deleteCampaign(fd: FormData) {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireAccess("publish", "/editorial");
   const id = str(fd, "id");
   await db.campaign.delete({ where: { id } });
   await audit(user.id, "campaign_delete", "Campaign", id);
@@ -253,7 +254,7 @@ export async function deleteCampaign(fd: FormData) {
 // ─── Events ─────────────────────────────────────────────────────────
 
 export async function saveEvent(_: EState, fd: FormData): Promise<EState> {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireAccess("publish", "/editorial");
   const id = optStr(fd, "id");
   const title = str(fd, "title");
   const startsAt = str(fd, "startsAt");
@@ -288,7 +289,7 @@ export async function saveEvent(_: EState, fd: FormData): Promise<EState> {
 }
 
 export async function deleteEvent(fd: FormData) {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireAccess("publish", "/editorial");
   const id = str(fd, "id");
   await db.event.delete({ where: { id } });
   await audit(user.id, "event_delete", "Event", id);
@@ -299,7 +300,7 @@ export async function deleteEvent(fd: FormData) {
 // ─── Media & resources ──────────────────────────────────────────────
 
 export async function uploadMedia(_: EState, fd: FormData): Promise<EState> {
-  const user = await requireRole([...STAFF], "/editorial");
+  const user = await requireAccess("write", "/editorial");
   const files = fd.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   if (!files.length) return { error: "Choose at least one image." };
   try {
@@ -315,13 +316,13 @@ export async function uploadMedia(_: EState, fd: FormData): Promise<EState> {
 }
 
 export async function deleteMedia(fd: FormData) {
-  await requireRole([...PUBLISHERS], "/editorial");
+  await requireAccess("publish", "/editorial");
   await db.media.delete({ where: { id: str(fd, "id") } });
   revalidatePath("/editorial/media");
 }
 
 export async function saveResource(_: EState, fd: FormData): Promise<EState> {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireAccess("publish", "/editorial");
   const title = str(fd, "title");
   const file = fd.get("file");
   if (title.length < 3) return { error: "Add a document title." };
@@ -341,13 +342,13 @@ export async function saveResource(_: EState, fd: FormData): Promise<EState> {
 }
 
 export async function updateResourceVisibility(fd: FormData) {
-  await requireRole([...PUBLISHERS], "/editorial");
+  await requireAccess("publish", "/editorial");
   await db.resource.update({ where: { id: str(fd, "id") }, data: { visibility: str(fd, "visibility") } });
   revalidatePath("/editorial/resources");
 }
 
 export async function deleteResource(fd: FormData) {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireAccess("publish", "/editorial");
   const id = str(fd, "id");
   await db.resource.delete({ where: { id } });
   await audit(user.id, "resource_delete", "Resource", id);
@@ -358,7 +359,7 @@ export async function deleteResource(fd: FormData) {
 
 /** Upload one photo for a story (the browser sends them one at a time, already shrunk). */
 export async function uploadStoryPhoto(fd: FormData): Promise<{ url?: string; error?: string }> {
-  const user = await requireRole([...PHOTO_STORY_EDITORS], "/editorial");
+  const user = await requireAccess("photoStories", "/editorial");
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo." };
   try {
@@ -371,7 +372,7 @@ export async function uploadStoryPhoto(fd: FormData): Promise<{ url?: string; er
 }
 
 export async function savePhotoStory(_: EState, fd: FormData): Promise<EState> {
-  const user = await requireRole([...PHOTO_STORY_EDITORS], "/editorial");
+  const user = await requireAccess("photoStories", "/editorial");
   const id = optStr(fd, "id");
   const title = str(fd, "title");
   const date = str(fd, "date");
@@ -397,7 +398,7 @@ export async function savePhotoStory(_: EState, fd: FormData): Promise<EState> {
 }
 
 export async function deletePhotoStory(fd: FormData) {
-  const user = await requireRole([...PHOTO_STORY_EDITORS], "/editorial");
+  const user = await requireAccess("photoStories", "/editorial");
   const id = str(fd, "id");
   await savePhotoStories((await getPhotoStories()).filter((s) => s.id !== id));
   await audit(user.id, "photo_story_delete", "PhotoStory", id);
@@ -409,7 +410,7 @@ export async function deletePhotoStory(fd: FormData) {
 
 /** Bring the old website's articles and statements into News (one click; skips ones already here). */
 export async function importOldWebsiteArticles() {
-  const user = await requireRole([...PUBLISHERS], "/editorial");
+  const user = await requireAccess("publish", "/editorial");
   const n = await importLegacyPosts(user.id);
   await audit(user.id, "legacy_news_import", "Post", undefined, `${n} article(s)`);
   revalidateContent();

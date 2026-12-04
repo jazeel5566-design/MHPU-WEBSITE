@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str } from "@/lib/utils";
 import { fillTemplate, sendBulk } from "@/lib/sms";
@@ -37,7 +37,7 @@ async function resolveAudience(audience: string, custom: string): Promise<Recipi
 }
 
 export async function previewSms(_: SmsState, fd: FormData): Promise<SmsState> {
-  await requireRole(["ADMIN"], "/admin");
+  await requireAccess("sms", "/admin");
   const list = await resolveAudience(str(fd, "audience"), str(fd, "custom"));
   const valid = list.filter((r) => normaliseMvMobile(r.to));
   const body = str(fd, "body");
@@ -45,7 +45,7 @@ export async function previewSms(_: SmsState, fd: FormData): Promise<SmsState> {
 }
 
 export async function sendSmsBatch(_: SmsState, fd: FormData): Promise<SmsState> {
-  const admin = await requireRole(["ADMIN"], "/admin");
+  const admin = await requireAccess("sms", "/admin");
   const s = await getSettings();
   if (s.smsEnabled !== "true") return { error: "SMS is switched off. Turn it on in Site settings → SMS." };
   const body = str(fd, "body");
@@ -62,14 +62,14 @@ export async function sendSmsBatch(_: SmsState, fd: FormData): Promise<SmsState>
 }
 
 export async function previewReminders(_: SmsState): Promise<SmsState> {
-  await requireRole(["ADMIN"], "/admin");
+  await requireAccess("sms", "/admin");
   const list = await findReminderCandidates(await siteUrl());
   const up = list.filter((c) => c.kind === "DUES_UPCOMING").length;
   return { count: list.length, message: `${up} “due soon” and ${list.length - up} “overdue” reminders would go out today.`, sample: list[0]?.body };
 }
 
 export async function sendRemindersNow(_: SmsState): Promise<SmsState> {
-  const admin = await requireRole(["ADMIN"], "/admin");
+  const admin = await requireAccess("sms", "/admin");
   const r = await sendDueReminders(await siteUrl(), admin.id);
   await audit(admin.id, "reminders_run", "SmsMessage", undefined, JSON.stringify(r));
   revalidatePath("/admin/sms");

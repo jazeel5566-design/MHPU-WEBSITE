@@ -1,4 +1,4 @@
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { FEATURE_GROUPS } from "@/lib/features";
 import { getDisabled } from "@/lib/features-server";
 import { PageHeader } from "@/components/ui";
@@ -10,7 +10,7 @@ import { getMembersOnly } from "@/lib/audience-server";
 export const dynamic = "force-dynamic";
 
 export default async function FeaturesPage() {
-  await requireRole(["ADMIN"], "/admin");
+  await requireAccess("features", "/admin");
   const [disabled, membersOnly] = await Promise.all([getDisabled().then((d) => [...d]), getMembersOnly().then((m) => [...m])]);
   return (
     <div className="space-y-6">
