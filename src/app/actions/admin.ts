@@ -187,6 +187,17 @@ export async function recordPayment(_: AState, fd: FormData): Promise<AState> {
   if (!amount || amount <= 0) return { error: "Enter an amount." };
   const m = await db.member.findUnique({ where: { id: memberId } });
   if (!m) return { error: "Member not found." };
+  if (str(fd, "kind") === "registration") {
+    // Registration fee: no dues months; it activates a member who joined without paying it.
+    const status = statusAfterPayment(m.status);
+    await db.$transaction([
+      db.payment.create({ data: { memberId, amount, period: "Registration fee", method: str(fd, "method") || "BANK_TRANSFER", reference: optStr(fd, "reference") } }),
+      db.member.update({ where: { id: memberId }, data: { status } }),
+    ]);
+    await audit(admin.id, "payment_record", "Member", memberId, `MVR ${amount} registration fee`);
+    revalidatePath(`/admin/members/${memberId}`);
+    return { ok: true, message: `Registration fee recorded.${status !== m.status ? " The member is now active." : ""}` };
+  }
   const base = duesBase(m.duesPaidUntil, (await duesCollection()).start);
   base.setMonth(base.getMonth() + months);
   await db.$transaction([
