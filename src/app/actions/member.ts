@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { requireMember, requireActiveMember } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str } from "@/lib/utils";
+import { memberCanSeeEvent } from "@/lib/event-invites";
 import { CASE_TYPES, MIN_PASSWORD_LENGTH } from "@/lib/constants";
 
 export type MState = { ok?: boolean; error?: string; message?: string };
@@ -100,7 +101,7 @@ export async function toggleRsvp(fd: FormData) {
     await db.eventRsvp.delete({ where: { id: existing.id } });
   } else {
     const e = await db.event.findUnique({ where: { id: eventId }, include: { _count: { select: { rsvps: true } } } });
-    if (e && (!e.capacity || e._count.rsvps < e.capacity)) await db.eventRsvp.create({ data: { eventId, memberId: member.id } });
+    if (e && e.published && (await memberCanSeeEvent(e, member)) && (!e.capacity || e._count.rsvps < e.capacity)) await db.eventRsvp.create({ data: { eventId, memberId: member.id } });
   }
   revalidatePath("/members/events");
   revalidatePath("/members");

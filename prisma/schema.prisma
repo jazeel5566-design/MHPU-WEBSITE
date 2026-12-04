@@ -261,15 +261,30 @@ model Event {
   location    String
   isOnline    Boolean  @default(false)
   type        String   @default("MEETING") // MEETING | TRAINING | CPD | RALLY | AGM | WEBINAR
-  visibility  String   @default("PUBLIC") // PUBLIC | MEMBERS
+  visibility  String   @default("PUBLIC") // PUBLIC | MEMBERS | SELECTED
   capacity    Int?
   cpdHours    Float?
   published   Boolean  @default(true)
   meetingUrl  String? // e.g. Google Meet link; only shown to signed-in members
+  // visibility SELECTED: only these members (and staff) see it. Groups: UNION:<affiliateId> | PROF:<profession> | ATOLL:<atoll> | REPS | GROUP:<memberGroupId>
+  inviteGroups    String[]  @default([])
+  inviteMemberIds String[]  @default([])
+  includeInactive Boolean   @default(false) // also invite/email members who are not active
+  emailedAt       DateTime? // last time the invitation email went out
+  emailedCount    Int       @default(0)
   createdAt   DateTime @default(now())
 
   rsvps       EventRsvp[]
   attendances EventAttendance[]
+}
+
+/** A named list of members (e.g. Executive committee), for inviting them to events. */
+model MemberGroup {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  memberIds String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 /** Who clicked "Join meeting" (online attendance record). */

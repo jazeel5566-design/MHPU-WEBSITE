@@ -4,6 +4,7 @@ import { saveCampaign, saveEvent, uploadMedia, saveResource, type EState } from 
 import { EVENT_TYPES, RESOURCE_CATEGORIES } from "@/lib/constants";
 import { Card, Field, Input, Notice, Select, Textarea, Checkbox } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { EventAudience, type InviteOptions } from "./event-audience";
 import { MarkdownEditor } from "@/components/markdown-editor";
 
 type Campaign = { id?: string; title: string; titleDv: string | null; slug: string; summary: string; summaryDv: string | null; body: string; coverImage: string | null; status: string; goal: number; hasPetition: boolean; petitionAsk: string | null; featured: boolean };
@@ -46,9 +47,9 @@ export function CampaignForm({ c, savedMsg }: { c: Campaign; savedMsg?: string }
   );
 }
 
-type Ev = { meetingUrl?: string | null; id?: string; title: string; titleDv: string | null; description: string; startsAt: string; endsAt: string | null; location: string; isOnline: boolean; type: string; visibility: string; capacity: number | null; cpdHours: number | null; published: boolean };
+type Ev = { meetingUrl?: string | null; inviteGroups?: string[]; inviteMemberIds?: string[]; includeInactive?: boolean; emailedAt?: string | null; emailedCount?: number; id?: string; title: string; titleDv: string | null; description: string; startsAt: string; endsAt: string | null; location: string; isOnline: boolean; type: string; visibility: string; capacity: number | null; cpdHours: number | null; published: boolean };
 
-export function EventForm({ e, savedMsg }: { e: Ev; savedMsg?: string }) {
+export function EventForm({ e, savedMsg, options }: { e: Ev; savedMsg?: string; options: InviteOptions }) {
   const [state, action] = useActionState<EState, FormData>(saveEvent, savedMsg ? { ok: true, message: savedMsg } : {});
   return (
     <form action={action} className="grid gap-6 lg:grid-cols-[1fr_300px]">
@@ -68,12 +69,15 @@ export function EventForm({ e, savedMsg }: { e: Ev; savedMsg?: string }) {
           </Field>
           <Field label="Type"><Select name="type" defaultValue={e.type}>{EVENT_TYPES.map((t) => <option key={t} value={t}>{t.charAt(0) + t.slice(1).toLowerCase()}</option>)}</Select></Field>
         </div>
+        <Card className="p-4">
+          <h2 className="mb-3 font-bold">Who&apos;s invited</h2>
+          <EventAudience key={e.emailedAt ?? "never"} options={options} visibility={e.visibility} inviteGroups={e.inviteGroups ?? []} inviteMemberIds={e.inviteMemberIds ?? []} includeInactive={e.includeInactive ?? false} emailedAt={e.emailedAt ?? null} emailedCount={e.emailedCount ?? 0} />
+        </Card>
       </div>
       <aside>
         <Card className="space-y-4 p-4">
           <Checkbox name="published" defaultChecked={e.published} label="Published (visible)" />
           <Checkbox name="isOnline" defaultChecked={e.isOnline} label="Online event" />
-          <Field label="Audience"><Select name="visibility" defaultValue={e.visibility}><option value="PUBLIC">Public</option><option value="MEMBERS">Members only</option></Select></Field>
           <Field label="Capacity" hint="Leave blank for unlimited"><Input type="number" min={1} name="capacity" defaultValue={e.capacity ?? ""} /></Field>
           <Field label="CPD hours"><Input type="number" step="0.5" min={0} name="cpdHours" defaultValue={e.cpdHours ?? ""} /></Field>
           <SubmitButton className="w-full">Save event</SubmitButton>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getExtraProfessions } from "@/lib/professions";
-import { Download, Search } from "lucide-react";
+import { Download, Search, UsersRound } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAccess } from "@/lib/auth";
@@ -39,7 +39,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
 
   return (
     <div>
-      <PageHeader title="Members" desc={`${total.toLocaleString()} matching members`} actions={<a href={`/api/export/members?${qs}`} className={buttonClass("outline")}><Download className="size-4" /> Export CSV</a>} />
+      <PageHeader title="Members" desc={`${total.toLocaleString()} matching members`} actions={<div className="flex flex-wrap gap-2"><Link href="/admin/members/groups" className={buttonClass("outline")}><UsersRound className="size-4" /> Groups</Link><a href={`/api/export/members?${qs}`} className={buttonClass("outline")}><Download className="size-4" /> Export CSV</a></div>} />
       {sp.deleted && <div className="mb-4"><Notice>Member deleted: {sp.deleted}</Notice></div>}
       <Card className="mb-4 space-y-3 p-3">
         {/* Search: its own box, looks through all members (filters are cleared). */}

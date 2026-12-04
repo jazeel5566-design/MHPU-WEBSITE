@@ -42,3 +42,36 @@ export async function sendEmail(opts: { to: string; name?: string; subject: stri
     return { ok: false, error: (e as Error).message };
   }
 }
+
+/**
+ * The same email to many people in one request per 500 (Brevo "message versions"); each person only
+ * sees their own address. Use {{params.name}} in the paragraphs for each person's name.
+ * Brevo's free plan sends 300 emails a day.
+ */
+export async function sendBulkEmail(opts: { recipients: { email: string; name?: string; params?: Record<string, string> }[]; subject: string; paragraphs: string[]; tag?: string }): Promise<{ ok: boolean; sent: number; skipped?: boolean; error?: string }> {
+  const key = process.env.BREVO_API_KEY;
+  if (!key) return { ok: false, sent: 0, skipped: true, error: "email isn't set up on this site yet" };
+  const text = opts.paragraphs.map((p) => p.replace(/\*\*(.+?)\*\*/g, "$1")).join("\n\n");
+  let sent = 0;
+  for (let i = 0; i < opts.recipients.length; i += 500) {
+    const chunk = opts.recipients.slice(i, i + 500);
+    try {
+      const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({
+          sender: EMAIL_SENDER, replyTo: EMAIL_SENDER, subject: opts.subject, textContent: text, htmlContent: simpleHtml(opts.paragraphs),
+          tags: opts.tag ? [opts.tag] : undefined,
+          messageVersions: chunk.map((r) => ({ to: [{ email: r.email, name: r.name }], params: r.params ?? {} })),
+        }),
+        signal: AbortSignal.timeout(30000),
+      });
+      const body = (await res.json().catch(() => ({}))) as { message?: string };
+      if (!res.ok) return { ok: sent > 0, sent, error: body.message ?? `Brevo error ${res.status}` };
+      sent += chunk.length;
+    } catch (e) {
+      return { ok: sent > 0, sent, error: (e as Error).message };
+    }
+  }
+  return { ok: true, sent };
+}
