@@ -5,7 +5,8 @@ import { db } from "./db";
 import { SESSION_COOKIE, SESSION_MAX_AGE, signSession, verifySession } from "./session";
 import { PORTAL_ACCESS, type Role } from "./constants";
 import { needsTwoFactorSetup, twoFactorEnforced } from "./two-factor-policy";
-import { accessFor, can, canUseAdmin, canUseEditorial, homeFor, isAdmin, rolesOf, type AreaKey } from "./access";
+import { accessOfUser } from "./staff-access";
+import { can, canUseAdmin, canUseEditorial, homeFor, isAdmin, type AreaKey } from "./access";
 
 export { homeFor };
 
@@ -35,7 +36,7 @@ export async function getCurrentUser() {
   // Access: the main role, extra built-in roles and custom roles together (src/lib/access.ts).
   const custom = user.role === "MEMBER" || !user.customRoleIds.length ? [] : await db.staffRole.findMany({ where: { id: { in: user.customRoleIds } }, select: { name: true, areas: true }, orderBy: { name: "asc" } });
   return Object.assign(user, {
-    access: user.role === "MEMBER" ? [] : accessFor(rolesOf(user), custom.flatMap((r) => r.areas)),
+    access: await accessOfUser(user, custom),
     customRoleNames: custom.map((r) => r.name),
   });
 }

@@ -42,10 +42,36 @@ const EDITORIAL_AREAS = AREAS.filter((a) => a.portal === "editorial").map((a) =>
 /** Areas that come with another (editing members includes viewing them; publishing includes writing). */
 const IMPLIES: Partial<Record<AreaKey, AreaKey[]>> = { membersEdit: ["members"], publish: ["write"] };
 
+/** Built-in roles whose access an admin can change (Admin → Staff & roles). The Administrator always has everything. */
+export const EDITABLE_ROLES = ["GENERAL_SECRETARY", "PRESIDENT", "TREASURER", "EDITOR", "AUTHOR", "CASEWORKER"] as const;
+
+/** Changes an admin made to built-in roles' access: role → its areas. Roles not listed keep their original access. */
+export type RoleAccess = Partial<Record<string, AreaKey[]>>;
+
+/** A built-in role's original areas (as shipped). */
+export const defaultAreasOf = (role: string): AreaKey[] => AREAS.filter((a) => a.roles.includes(role as Role)).map((a) => a.key);
+
+/** A built-in role's areas now: the Administrator has all; others use the admin's changes, else the original. */
+export function areasOfRole(role: string, changes: RoleAccess = {}): AreaKey[] {
+  if (role === "ADMIN") return AREAS.map((a) => a.key);
+  if ((EDITABLE_ROLES as readonly string[]).includes(role) && changes[role]) return changes[role]!.filter((k) => AREA_KEYS.has(k));
+  return defaultAreasOf(role);
+}
+
+/** Read the stored changes safely (bad or old values are ignored). */
+export function parseRoleAccess(raw: string | null | undefined): RoleAccess {
+  try {
+    const v = JSON.parse(raw || "{}");
+    const out: RoleAccess = {};
+    for (const r of EDITABLE_ROLES) if (Array.isArray(v?.[r])) out[r] = v[r].filter((k: unknown) => typeof k === "string" && AREA_KEYS.has(k)) as AreaKey[];
+    return out;
+  } catch { return {}; }
+}
+
 /** Everything a login can do: its main role, its extra built-in roles, and its custom roles' areas. */
-export function accessFor(roles: string[], customAreas: string[] = []): AreaKey[] {
+export function accessFor(roles: string[], customAreas: string[] = [], changes: RoleAccess = {}): AreaKey[] {
   const set = new Set<AreaKey>();
-  for (const a of AREAS) if (a.roles.some((r) => roles.includes(r))) set.add(a.key);
+  for (const r of roles) for (const k of areasOfRole(r, changes)) set.add(k);
   for (const k of customAreas) if (AREA_KEYS.has(k)) set.add(k as AreaKey);
   for (const k of [...set]) for (const extra of IMPLIES[k] ?? []) set.add(extra);
   return AREAS.map((a) => a.key).filter((k) => set.has(k));
