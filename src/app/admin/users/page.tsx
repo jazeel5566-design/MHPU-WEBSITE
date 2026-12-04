@@ -1,9 +1,10 @@
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
-import { updateStaff, deleteStaff, linkStaffMember, unlinkStaffMember } from "@/app/actions/admin";
-import { Link2, RotateCcw, Trash2, Unlink } from "lucide-react";
+import { requireAdmin } from "@/lib/auth";
+import { updateStaff, deleteStaff, linkStaffMember, unlinkStaffMember, saveStaffRole, deleteStaffRole } from "@/app/actions/admin";
+import { Check, Link2, Plus, RotateCcw, Trash2, Unlink } from "lucide-react";
 import { resetStaffTwoFactor } from "@/app/actions/two-factor";
-import { ROLE_LABELS, ROLES } from "@/lib/constants";
+import { ROLE_LABELS, ROLES, type Role } from "@/lib/constants";
+import { AREAS, accessFor, roleNames } from "@/lib/access";
 import { timeAgo } from "@/lib/utils";
 import { Badge, Card, CardHeader, Input, Notice, PageHeader, Select, Table, Td, Th } from "@/components/ui";
 import { StaffForm } from "@/components/admin/forms";
@@ -11,13 +12,17 @@ import { SubmitButton } from "@/components/submit-button";
 
 export const dynamic = "force-dynamic";
 
-export default async function UsersAdmin({ searchParams }: { searchParams: Promise<{ error?: string; deleted?: string; linked?: string; unlinked?: string; reset2fa?: string }> }) {
-  const me = await requireRole(["ADMIN"], "/admin");
+export default async function UsersAdmin({ searchParams }: { searchParams: Promise<{ error?: string; deleted?: string; linked?: string; unlinked?: string; reset2fa?: string; saved?: string; roleDeleted?: string }> }) {
+  const me = await requireAdmin("/admin");
   const sp = await searchParams;
-  const [staff, members] = await Promise.all([
+  const [staff, members, customRoles] = await Promise.all([
     db.user.findMany({ where: { role: { not: "MEMBER" } }, include: { member: { select: { membershipNo: true, status: true } } }, orderBy: [{ role: "asc" }, { name: "asc" }] }),
     db.member.findMany({ select: { membershipNo: true, fullName: true, user: { select: { role: true } } } }),
+    db.staffRole.findMany({ orderBy: { name: "asc" } }),
   ]);
+  const builtIn = ROLES.filter((r) => r !== "MEMBER" && r !== "STAFF");
+  const customName = new Map(customRoles.map((r) => [r.id, r.name]));
+  const holders = (id: string) => staff.filter((u) => u.customRoleIds.includes(id)).length;
   // Suggest the member record with the same name (not already linked to another staff account).
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
   const suggest = (name: string) => members.find((m) => norm(m.fullName) === norm(name) && (!m.user || m.user.role === "MEMBER"));
@@ -29,12 +34,52 @@ export default async function UsersAdmin({ searchParams }: { searchParams: Promi
       {sp.linked && <Notice>Linked: {sp.linked}. They now open their membership with their staff login (My membership).</Notice>}
       {sp.unlinked && <Notice>Unlinked: {sp.unlinked}.</Notice>}
       {sp.reset2fa && <Notice>Two-factor reset for {sp.reset2fa}. They set it up again at their next sign-in.</Notice>}
+      {sp.saved && <Notice>Role saved: {sp.saved}.</Notice>}
+      {sp.roleDeleted && <Notice>Role deleted: {sp.roleDeleted}. Staff who had it lost that access.</Notice>}
       <Card>
-        <CardHeader title="What each role can do" />
-        <div className="grid gap-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          {[["Administrator", "Everything: members, applications, dues, ballots, settings, staff and all editorial."], ["President / General Secretary", "All editorial rights (publish, events and meeting links), member casework, the public inbox, and approving membership applications."], ["Treasurer", "Financial reports, online payments, recording dues, approving membership applications, correcting member records, site photos and photo stories."], ["Editor", "Review, publish and schedule articles; manage campaigns, events, documents and media."], ["Author", "Write drafts and submit them for review. Cannot publish."], ["Caseworker", "Handle member cases and view member records (read-only)."]].map(([t, d]) => (
-            <div key={t} className="rounded-xl bg-sand-50 p-4"><div className="font-bold">{t}</div><div className="mt-1 text-muted">{d}</div></div>
+        <CardHeader title="What each role can do" desc="Built-in roles and the roles you make below. Staff with several roles get everything their roles allow. Staff & roles, Site settings, two-factor resets, member passwords, deletions and CSV exports stay with the Administrator." />
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-line text-start">
+              <th className="px-4 py-2 text-start font-semibold">Access</th>
+              {builtIn.map((r) => <th key={r} className="px-2 py-2 text-center text-xs font-semibold">{ROLE_LABELS[r].replace(/ \(.*\)$/, "")}</th>)}
+              {customRoles.map((r) => <th key={r.id} className="px-2 py-2 text-center text-xs font-semibold text-brand-700">{r.name}</th>)}
+            </tr></thead>
+            <tbody>
+              {AREAS.map((a) => (
+                <tr key={a.key} className="border-b border-line last:border-0">
+                  <td className="px-4 py-2">{a.label}</td>
+                  {builtIn.map((r) => <td key={r} className="px-2 py-2 text-center">{a.roles.includes(r as Role) ? <Check className="mx-auto size-4 text-emerald-600" aria-label="Yes" /> : <span className="text-sand-300" aria-label="No">–</span>}</td>)}
+                  {customRoles.map((r) => <td key={r.id} className="px-2 py-2 text-center">{accessFor([], r.areas).includes(a.key) ? <Check className="mx-auto size-4 text-emerald-600" aria-label="Yes" /> : <span className="text-sand-300" aria-label="No">–</span>}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <Card id="roles" className="scroll-mt-24">
+        <CardHeader title="Roles" desc="Make your own roles (e.g. Vice President, Membership Officer): name them and tick what they can use. Then give them to staff under More roles in the list below." />
+        <div className="space-y-3 p-5">
+          {customRoles.length === 0 && <p className="text-sm text-muted">No roles made yet.</p>}
+          {customRoles.map((r) => (
+            <details key={r.id} className="rounded-xl border border-line">
+              <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-4 py-3">
+                <span className="font-semibold">{r.name}</span>
+                <span className="text-xs text-muted">{r.areas.length ? `${r.areas.length} area${r.areas.length > 1 ? "s" : ""}` : "no access yet"} · held by {holders(r.id)}</span>
+              </summary>
+              <div className="border-t border-line p-4">
+                <RoleForm id={r.id} name={r.name} areas={r.areas} />
+                <form action={deleteStaffRole} className="mt-3 border-t border-line pt-3">
+                  <input type="hidden" name="id" value={r.id} />
+                  <SubmitButton size="sm" variant="ghost" className="text-red-600" confirm={`Delete the role "${r.name}"? ${holders(r.id)} staff ${holders(r.id) === 1 ? "has" : "have"} it and will lose that access.`}><Trash2 className="size-4" /> Delete role</SubmitButton>
+                </form>
+              </div>
+            </details>
           ))}
+          <details className="rounded-xl border border-dashed border-brand-300">
+            <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 font-semibold text-brand-700"><Plus className="size-4" /> New role</summary>
+            <div className="border-t border-line p-4"><RoleForm /></div>
+          </details>
         </div>
       </Card>
       <Card><CardHeader title="Add a staff account" /><div className="p-5"><StaffForm /></div></Card>
@@ -44,7 +89,7 @@ export default async function UsersAdmin({ searchParams }: { searchParams: Promi
           <tbody>
             {staff.map((u) => (
               <tr key={u.id}>
-                <Td><div className="font-semibold">{u.name}</div><div className="text-xs text-muted">{u.email}</div>{u.title && <div className="mt-0.5 text-xs font-semibold text-brand-700">{u.title}</div>}</Td>
+                <Td><div className="font-semibold">{u.name}</div><div className="text-xs text-muted">{u.email}</div>{u.title && <div className="mt-0.5 text-xs font-semibold text-brand-700">{u.title}</div>}<div className="mt-0.5 text-xs text-muted">{roleNames({ ...u, customRoleNames: u.customRoleIds.map((c) => customName.get(c)).filter((n): n is string => !!n) }).join(" · ")}</div></Td>
                 <Td>
                   {u.id === me.id ? (
                     <form action={updateStaff} className="flex flex-wrap items-center gap-2">
@@ -60,6 +105,14 @@ export default async function UsersAdmin({ searchParams }: { searchParams: Promi
                       <Select name="role" defaultValue={u.role} className="h-9 w-auto py-1.5">{ROLES.filter((r) => r !== "MEMBER").map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</Select>
                       <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="active" defaultChecked={u.active} className="accent-brand-700" /> Active</label>
                       <SubmitButton size="sm" variant="outline">Save</SubmitButton>
+                      <details className="w-full" open={u.extraRoles.length + u.customRoleIds.length > 0 || u.role === "STAFF"}>
+                        <summary className="cursor-pointer text-xs font-semibold text-brand-700">More roles{u.extraRoles.length + u.customRoleIds.length > 0 ? ` (${u.extraRoles.length + u.customRoleIds.length})` : ""}</summary>
+                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 rounded-lg bg-sand-50 p-3 text-sm">
+                          {builtIn.filter((r) => r !== u.role).map((r) => <label key={r} className="flex items-center gap-1.5"><input type="checkbox" name="extraRoles" value={r} defaultChecked={u.extraRoles.includes(r)} className="accent-brand-700" /> {ROLE_LABELS[r].replace(/ \(.*\)$/, "")}</label>)}
+                          {customRoles.map((r) => <label key={r.id} className="flex items-center gap-1.5 font-medium text-brand-800"><input type="checkbox" name="customRoles" value={r.id} defaultChecked={u.customRoleIds.includes(r.id)} className="accent-brand-700" /> {r.name}</label>)}
+                          <p className="w-full text-xs text-muted">Tick and press Save. They get everything these roles allow, on top of the main role.</p>
+                        </div>
+                      </details>
                     </form>
                   )}
                 </Td>
@@ -110,5 +163,30 @@ export default async function UsersAdmin({ searchParams }: { searchParams: Promi
         </Table>
       </Card>
     </div>
+  );
+}
+
+/** Name a role and tick what it can use. */
+function RoleForm({ id, name = "", areas = [] }: { id?: string; name?: string; areas?: string[] }) {
+  const groups = [["Admin portal", AREAS.filter((a) => a.portal === "admin")], ["Editorial portal", AREAS.filter((a) => a.portal === "editorial")]] as const;
+  return (
+    <form action={saveStaffRole} className="space-y-4">
+      {id && <input type="hidden" name="id" value={id} />}
+      <label className="block max-w-sm text-sm font-medium">Role name<Input name="name" defaultValue={name} required minLength={2} maxLength={40} placeholder="e.g. Membership Officer" className="mt-1.5" /></label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {groups.map(([title, list]) => (
+          <fieldset key={title} className="space-y-1.5">
+            <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-muted">{title}</legend>
+            {list.map((a) => (
+              <label key={a.key} className="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="areas" value={a.key} defaultChecked={areas.includes(a.key)} className="mt-0.5 accent-brand-700" />
+                <span>{a.label}{a.desc && <span className="block text-xs text-muted">{a.desc}</span>}</span>
+              </label>
+            ))}
+          </fieldset>
+        ))}
+      </div>
+      <SubmitButton size="sm">{id ? "Save role" : "Create role"}</SubmitButton>
+    </form>
   );
 }

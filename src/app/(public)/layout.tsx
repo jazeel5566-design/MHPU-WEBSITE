@@ -25,7 +25,7 @@ export default async function PublicLayout({ children }: { children: React.React
     { href: "/contact", label: t(lang, "contact") },
   ].filter((n) => f.path(n.href));
   const tel = settings.hotline.replace(/[^\d+]/g, "");
-  const portalHref = user ? homeFor(user.role) : "/login";
+  const portalHref = user ? homeFor(user) : "/login";
   // Top bar: each part can be switched off on its own; with nothing left, the bar is not shown.
   const topbar = {
     hotline: f.on("site.hotline") && !!settings.hotline,

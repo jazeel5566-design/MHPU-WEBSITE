@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getPortalUser } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
+import { can } from "@/lib/access";
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getPortalUser();
-  if (!user || !["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"].includes(user.role)) return new NextResponse("Forbidden", { status: 403 });
+  if (!user || !can(user, "publish")) return new NextResponse("Forbidden", { status: 403 });
   const { id } = await params;
   const c = await db.campaign.findUnique({ where: { id }, include: { signatures: { orderBy: { createdAt: "asc" } } } });
   if (!c) return new NextResponse("Not found", { status: 404 });

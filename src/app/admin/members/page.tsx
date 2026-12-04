@@ -3,7 +3,7 @@ import { getExtraProfessions } from "@/lib/professions";
 import { Download, Search } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { ATOLLS, LEGACY_PROFESSIONS, MEMBER_STATUSES, PROFESSIONS } from "@/lib/constants";
 import { duesCollection, overdueWhere } from "@/lib/dues";
 import { formatDate } from "@/lib/utils";
@@ -13,7 +13,7 @@ import { Badge, Card, Notice, PageHeader, Select, StatusBadge, Table, Td, Th, bu
 export const dynamic = "force-dynamic";
 
 export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; profession?: string; atoll?: string; dues?: string; page?: string; deleted?: string; union?: string; review?: string }> }) {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"], "/admin");
+  await requireAccess("members", "/admin");
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const take = 25;

@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const photos = await getSitePhotos();
   const sp = await searchParams;
   const user = await getCurrentUser();
-  if (user && !sp.denied) redirect(safePath(sp.next, homeFor(user.role)));
+  if (user && !sp.denied) redirect(safePath(sp.next, homeFor(user)));
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">

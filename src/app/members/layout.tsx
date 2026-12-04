@@ -16,7 +16,7 @@ export default async function MembersLayout({ children }: { children: React.Reac
     <PortalShell
       portal="members"
       user={user}
-      switcher={portalSwitcher(user.role, "/members", true)}
+      switcher={portalSwitcher(user, "/members", true)}
       groups={!active ? [
         // Not active yet (dues unpaid): only the card, paying dues and their own account.
         { items: [{ href: "/members/card", label: "Membership card", icon: IdCard }] },

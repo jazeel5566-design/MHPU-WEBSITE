@@ -1,11 +1,12 @@
 import "server-only";
 import { db } from "./db";
-import { PORTAL_ACCESS, ROLE_LABELS, type Role } from "./constants";
+import { ROLE_LABELS, type Role } from "./constants";
+import { staffIdsWithAccess } from "@/lib/staff-access";
 
 /** People who can be picked as a column's writers: active staff with editorial access, plus anyone already writing for it. */
 export async function writerOptions(currentIds: string[] = []) {
   const users = await db.user.findMany({
-    where: { OR: [{ active: true, role: { in: PORTAL_ACCESS.editorial } }, { id: { in: currentIds } }] },
+    where: { OR: [{ id: { in: await staffIdsWithAccess("write") } }, { id: { in: currentIds } }] },
     orderBy: { name: "asc" },
     select: { id: true, name: true, role: true },
   });

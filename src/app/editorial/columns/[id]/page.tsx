@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, PenSquare, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { deleteColumn } from "@/app/actions/editorial";
 import { writerOptions } from "@/lib/column-staff";
 import { ButtonLink, Notice, PageHeader } from "@/components/ui";
@@ -12,7 +12,7 @@ import { SubmitButton } from "@/components/submit-button";
 export const dynamic = "force-dynamic";
 
 export default async function EditColumn({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; inuse?: string }> }) {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"], "/editorial");
+  await requireAccess("publish", "/editorial");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const c = await db.column.findUnique({ where: { id }, include: { writers: { select: { id: true } }, _count: { select: { posts: true } } } });
   if (!c) notFound();

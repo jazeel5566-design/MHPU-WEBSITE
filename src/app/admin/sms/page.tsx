@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, Card, CardHeader, EmptyState, Notice, PageHeader, Table, Td, Th } from "@/components/ui";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const KIND: Record<string, string> = { MANUAL: "Message", DUES_UPCOMING: "Dues due soon", DUES_OVERDUE: "Dues overdue", MEETING: "Meeting", PAYMENT_RECEIPT: "Payment receipt" };
 
 export default async function SmsPage() {
-  await requireRole(["ADMIN"], "/admin");
+  await requireAccess("sms", "/admin");
   const [s, unions, events, log, monthCount] = await Promise.all([
     getSettings(),
     db.affiliate.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),

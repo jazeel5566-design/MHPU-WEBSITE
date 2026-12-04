@@ -3,7 +3,7 @@ import { featureOffError } from "@/lib/features-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireRole, requireMember } from "@/lib/auth";
+import { requireMember, requireAccess } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str, optStr } from "@/lib/utils";
 import { phaseOf, ineligibleReason } from "@/lib/elections";
@@ -11,7 +11,6 @@ import { seal } from "@/lib/security";
 import { flushBallots } from "@/lib/ballots";
 
 export type EState = { ok?: boolean; error?: string; message?: string };
-const ADMIN = ["ADMIN"] as const;
 
 async function editable(electionId: string) {
   const e = await db.election.findUnique({ where: { id: electionId } });
@@ -21,7 +20,7 @@ async function editable(electionId: string) {
 }
 
 export async function saveElection(_: EState, fd: FormData): Promise<EState> {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAccess("elections", "/admin");
   const id = optStr(fd, "id");
   const title = str(fd, "title");
   const opensAt = new Date(str(fd, "opensAt"));
@@ -44,7 +43,7 @@ export async function saveElection(_: EState, fd: FormData): Promise<EState> {
 }
 
 export async function addPosition(_: EState, fd: FormData): Promise<EState> {
-  await requireRole([...ADMIN], "/admin");
+  await requireAccess("elections", "/admin");
   const electionId = str(fd, "electionId");
   const { error } = await editable(electionId);
   if (error) return { error };
@@ -58,7 +57,7 @@ export async function addPosition(_: EState, fd: FormData): Promise<EState> {
 }
 
 export async function removePosition(fd: FormData) {
-  await requireRole([...ADMIN], "/admin");
+  await requireAccess("elections", "/admin");
   const p = await db.electionPosition.findUnique({ where: { id: str(fd, "id") } });
   if (!p || (await editable(p.electionId)).error) return;
   await db.electionPosition.delete({ where: { id: p.id } });
@@ -66,7 +65,7 @@ export async function removePosition(fd: FormData) {
 }
 
 export async function addCandidate(_: EState, fd: FormData): Promise<EState> {
-  await requireRole([...ADMIN], "/admin");
+  await requireAccess("elections", "/admin");
   const position = await db.electionPosition.findUnique({ where: { id: str(fd, "positionId") }, include: { election: true } });
   if (!position) return { error: "Position not found." };
   const { error } = await editable(position.electionId);
@@ -86,7 +85,7 @@ export async function addCandidate(_: EState, fd: FormData): Promise<EState> {
 }
 
 export async function removeCandidate(fd: FormData) {
-  await requireRole([...ADMIN], "/admin");
+  await requireAccess("elections", "/admin");
   const c = await db.electionCandidate.findUnique({ where: { id: str(fd, "id") }, include: { position: true } });
   if (!c || (await editable(c.position.electionId)).error) return;
   await db.electionCandidate.delete({ where: { id: c.id } });
@@ -94,7 +93,7 @@ export async function removeCandidate(fd: FormData) {
 }
 
 export async function publishResults(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAccess("elections", "/admin");
   const e = await db.election.findUnique({ where: { id: str(fd, "id") } });
   if (!e || phaseOf(e) !== "CLOSED") return;
   await flushBallots(e.id, true);
@@ -105,7 +104,7 @@ export async function publishResults(fd: FormData) {
 }
 
 export async function deleteElection(fd: FormData) {
-  const admin = await requireRole([...ADMIN], "/admin");
+  const admin = await requireAccess("elections", "/admin");
   const e = await db.election.findUnique({ where: { id: str(fd, "id") }, include: { _count: { select: { voters: true } } } });
   if (!e) redirect("/admin/elections");
   if (e!._count.voters > 0) redirect(`/admin/elections/${e!.id}?error=` + encodeURIComponent("Votes have been cast, so this election can't be deleted."));

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, ButtonLink, Card, PageHeader, Table, Td, Th } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function EventsAdmin() {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"], "/editorial");
+  await requireAccess("publish", "/editorial");
   const events = await db.event.findMany({ include: { _count: { select: { rsvps: true } } }, orderBy: { startsAt: "desc" } });
   const now = new Date();
   return (

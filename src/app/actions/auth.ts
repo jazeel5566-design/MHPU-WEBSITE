@@ -61,7 +61,7 @@ export async function login(_: LoginState, fd: FormData): Promise<LoginState> {
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await createSession(user);
   await audit(user.id, "login", "User", user.id);
-  redirect(safePath(next, homeFor(user.role)));
+  redirect(safePath(next, homeFor(user)));
 }
 
 export async function logout() {
@@ -103,7 +103,7 @@ export async function changeOwnPassword(_: PwState, fd: FormData): Promise<PwSta
 export async function setNewPassword(_: PwState, fd: FormData): Promise<PwState> {
   const user = await getCurrentUser();
   if (!user) redirect("/login?expired=1");
-  const home = homeFor(user.role);
+  const home = homeFor(user);
   const next = safePath(str(fd, "next"), home);
   if (!user.mustChangePassword) redirect(next);
   const pw = str(fd, "next_password");

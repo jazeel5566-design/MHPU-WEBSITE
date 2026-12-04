@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { phaseOf } from "@/lib/elections";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, Td, Th } from "@/components/ui";
@@ -10,7 +10,7 @@ export const metadata = { title: "Elections" };
 export const dynamic = "force-dynamic";
 
 export default async function ElectionsAdmin() {
-  await requireRole(["ADMIN"], "/admin");
+  await requireAccess("elections", "/admin");
   const [elections, unions] = await Promise.all([
     db.election.findMany({ include: { affiliate: { select: { name: true } }, _count: { select: { voters: true, positions: true } } }, orderBy: { opensAt: "desc" } }),
     db.affiliate.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),

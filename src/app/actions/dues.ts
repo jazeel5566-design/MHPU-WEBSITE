@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireMember, requireRole } from "@/lib/auth";
+import { requireMember, requireAccess } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str } from "@/lib/utils";
 import { formLimit } from "@/lib/security";
@@ -10,7 +10,7 @@ import { getSettings } from "@/lib/settings";
 import { saveDuesSlip } from "@/lib/storage";
 import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
 import { sendSms } from "@/lib/sms";
-import { DUES_APPROVERS, DUES_MONTHS } from "@/lib/constants";
+import { DUES_MONTHS } from "@/lib/constants";
 
 export type SlipState = { ok?: boolean; error?: string };
 
@@ -42,7 +42,7 @@ const plural = (n: number) => `${n} month${n > 1 ? "s" : ""}`;
 
 /** Treasurer / General Secretary / Admin: approve → record the payment and extend the member's dues. */
 export async function approveDues(fd: FormData) {
-  const staff = await requireRole([...DUES_APPROVERS], "/admin/dues");
+  const staff = await requireAccess("dues", "/admin/dues");
   const id = str(fd, "id");
   const start = (await duesCollection()).start;
   const done = await db.$transaction(async (tx) => {
@@ -70,7 +70,7 @@ export async function approveDues(fd: FormData) {
 
 /** Reject with a reason the member can see (e.g. the slip is unreadable or the amount is wrong). */
 export async function rejectDues(fd: FormData) {
-  const staff = await requireRole([...DUES_APPROVERS], "/admin/dues");
+  const staff = await requireAccess("dues", "/admin/dues");
   const id = str(fd, "id");
   const note = str(fd, "note").slice(0, 300);
   if (note.length < 3) return;

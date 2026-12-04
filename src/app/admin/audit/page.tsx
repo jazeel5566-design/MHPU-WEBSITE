@@ -1,12 +1,12 @@
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
 import { Card, PageHeader, Table, Td, Th } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function AuditPage() {
-  await requireRole(["ADMIN"], "/admin");
+  await requireAccess("audit", "/admin");
   const logs = await db.auditLog.findMany({ include: { user: { select: { name: true, role: true } } }, orderBy: { createdAt: "desc" }, take: 300 });
   return (
     <div>

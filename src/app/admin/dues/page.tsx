@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Check, FileText, X } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { approveDues, rejectDues } from "@/app/actions/dues";
-import { DUES_APPROVERS } from "@/lib/constants";
+
 import { formatDate, formatDateTime, mvr } from "@/lib/utils";
 import { Badge, Card, EmptyState, Input, PageHeader, Table, Td, Th } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -15,7 +15,7 @@ const HOW: Record<string, string> = { BANK_TRANSFER: "Bank transfer", CARD: "Car
 const months = (n: number) => `${n} month${n > 1 ? "s" : ""}`;
 
 export default async function DuesApprovals({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
-  await requireRole([...DUES_APPROVERS], "/admin/dues");
+  await requireAccess("dues", "/admin/dues");
   const show = (await searchParams).show === "done" ? "done" : "pending";
   const [rows, pendingCount] = await Promise.all([
     db.duesSubmission.findMany({

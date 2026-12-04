@@ -13,7 +13,7 @@ export default async function NewPasswordPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const next = safePath(sp.next, homeFor(user.role));
+  const next = safePath(sp.next, homeFor(user));
   if (!user.mustChangePassword) redirect(next);
   const min = user.role === "MEMBER" ? MIN_PASSWORD_LENGTH : MIN_STAFF_PASSWORD_LENGTH;
   return (

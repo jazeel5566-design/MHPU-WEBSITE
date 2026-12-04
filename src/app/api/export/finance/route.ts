@@ -3,10 +3,11 @@ import { getPortalUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { toCsv } from "@/lib/csv";
 import { financeReport, parseFilter, METHOD_LABELS } from "@/lib/finance";
+import { can } from "@/lib/access";
 
 export async function GET(req: Request) {
   const user = await getPortalUser();
-  if (!user || !["ADMIN", "TREASURER"].includes(user.role)) return new NextResponse("Forbidden", { status: 403 });
+  if (!user || !can(user, "finance")) return new NextResponse("Forbidden", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const f = parseFilter(sp);
   const r = await financeReport(f);

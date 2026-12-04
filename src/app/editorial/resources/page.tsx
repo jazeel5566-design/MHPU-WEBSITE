@@ -1,6 +1,6 @@
 import { FileText, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { deleteResource, updateResourceVisibility } from "@/app/actions/editorial";
 import { RESOURCE_CATEGORIES, labelOf } from "@/lib/constants";
 import { formatDate } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { SubmitButton } from "@/components/submit-button";
 export const dynamic = "force-dynamic";
 
 export default async function ResourcesAdmin() {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"], "/editorial");
+  await requireAccess("publish", "/editorial");
   const docs = await db.resource.findMany({ orderBy: { createdAt: "desc" } });
   return (
     <div className="space-y-6">

@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { createSession, homeFor, requireRole } from "@/lib/auth";
+import { createSession, homeFor, requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str } from "@/lib/utils";
 import { clientIp, clearLimit, hit, isLimited, safePath } from "@/lib/security";
@@ -38,7 +38,7 @@ export async function confirmTwoFactorSetup(_: SetupState, fd: FormData): Promis
   await audit(user.id, "2fa_enabled", "User", user.id);
   if (s.mode === "pending") await audit(user.id, "login", "User", user.id, "two-factor set up at sign-in");
   // Show the backup codes once, on their own page (this page reloads as the session changes).
-  (await cookies()).set(CODES_COOKIE, encryptSecret(JSON.stringify({ codes, next: safePath(s.next, homeFor(updated.role)) })), {
+  (await cookies()).set(CODES_COOKIE, encryptSecret(JSON.stringify({ codes, next: safePath(s.next, homeFor(updated)) })), {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/login/two-factor/backup-codes", maxAge: 5 * 60,
   });
   redirect("/login/two-factor/backup-codes");
@@ -77,12 +77,12 @@ export async function verifyTwoFactor(_: VerifyState, fd: FormData): Promise<Ver
   await clearPending();
   if (fd.get("remember") === "on") await trustThisDevice(updated);
   await audit(user.id, "login", "User", user.id, `two-factor: ${how}`);
-  redirect(safePath(next, homeFor(updated.role)));
+  redirect(safePath(next, homeFor(updated)));
 }
 
 /** Admin: turn off a staff member's two-factor (lost phone and backup codes). They set it up again at next sign-in. */
 export async function resetStaffTwoFactor(fd: FormData) {
-  const admin = await requireRole(["ADMIN"], "/admin");
+  const admin = await requireAdmin("/admin");
   const id = str(fd, "id");
   if (id === admin.id) redirect("/admin/users?error=" + encodeURIComponent("You can't reset your own two-factor. Use a backup code, or ask another administrator."));
   const u = await db.user.update({

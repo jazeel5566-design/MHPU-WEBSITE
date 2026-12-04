@@ -2,16 +2,18 @@ import Link from "next/link";
 import { FileText, ClipboardCheck, CalendarClock, Eye, PenSquare } from "lucide-react";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
-import { getCurrentUser, requireRole } from "@/lib/auth";
+import { getCurrentUser, requireAccess } from "@/lib/auth";
+import { can } from "@/lib/access";
 import { timeAgo, formatDateTime } from "@/lib/utils";
 import { ButtonLink, Card, CardHeader, PageHeader, StatCard, StatusBadge, EmptyState } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function EditorialHome() {
-  if ((await getCurrentUser())?.role === "TREASURER") redirect("/editorial/photo-stories"); // the only part they use here
-  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"], "/editorial");
-  const pub = user.role !== "AUTHOR";
+  const who = await getCurrentUser();
+  if (who && !can(who, "write") && can(who, "photoStories")) redirect("/editorial/photo-stories"); // the only part they use here
+  const user = await requireAccess("write", "/editorial");
+  const pub = can(user, "publish");
   const mine = { authorId: user.id };
   const [drafts, review, scheduled, published, myDrafts, queue, upcoming, top] = await Promise.all([
     db.post.count({ where: { status: "DRAFT", ...(pub ? {} : mine) } }),

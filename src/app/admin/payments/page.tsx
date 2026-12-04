@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { formatDateTime, mvr } from "@/lib/utils";
 import { Badge, Card, EmptyState, PageHeader, StatCard, Table, Td, Th } from "@/components/ui";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const TONE: Record<string, "green" | "amber" | "red" | "gray"> = { PAID: "green", PENDING: "amber", FAILED: "red", CANCELLED: "gray", EXPIRED: "gray" };
 
 export default async function PaymentsAdmin() {
-  await requireRole(["ADMIN", "TREASURER"], "/admin");
+  await requireAccess("finance", "/admin");
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   const [intents, paidMonth, pending] = await Promise.all([
     db.paymentIntent.findMany({ include: { member: { select: { id: true, fullName: true, membershipNo: true } } }, orderBy: { createdAt: "desc" }, take: 200 }),

@@ -2,11 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { deletePost } from "@/app/actions/editorial";
 import { PostEditor } from "@/components/editorial/post-editor";
 import { columnChoices } from "@/lib/columns";
 import { SubmitButton } from "@/components/submit-button";
+import { can } from "@/lib/access";
 
 const SAVED: Record<string, string> = { draft: "Draft created.", submit: "Created and sent for review.", publish: "Published!", schedule: "Scheduled." };
 
@@ -18,10 +19,10 @@ function toLocalInput(d: Date | null) {
 
 export default async function EditPost({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"], "/editorial");
+  const user = await requireAccess("write", "/editorial");
   const post = await db.post.findUnique({ where: { id }, include: { author: { select: { name: true } } } });
   if (!post) notFound();
-  const canPublish = user.role !== "AUTHOR";
+  const canPublish = can(user, "publish");
   if (!canPublish && post.authorId !== user.id) notFound();
   const media = await db.media.findMany({ orderBy: { createdAt: "desc" }, take: 60, select: { url: true, alt: true } });
   const authors = canPublish ? await db.user.findMany({ where: { OR: [{ role: { not: "MEMBER" } }, { id: post.authorId }] }, orderBy: { name: "asc" }, select: { id: true, name: true, title: true } }) : [];

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Download, Wallet, Users, TrendingUp, AlertTriangle } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { financeReport, parseFilter, METHOD_LABELS } from "@/lib/finance";
 import { getSettings } from "@/lib/settings";
 import { formatDate, mvr } from "@/lib/utils";
@@ -12,6 +12,7 @@ import { duesCollectionOf, collecting } from "@/lib/dues";
 import { normaliseMvMobile } from "@/lib/phone";
 import { featureOffError } from "@/lib/features-server";
 import { CheckCircle2, CircleAlert } from "lucide-react";
+import { isAdmin } from "@/lib/access";
 
 export const metadata = { title: "Financial reports" };
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = await requireRole(["ADMIN", "TREASURER"], "/admin");
+  const user = await requireAccess("finance", "/admin");
   const sp = await searchParams;
   const f = parseFilter(sp);
   const [r, unions, s] = await Promise.all([financeReport(f), db.affiliate.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }), getSettings()]);
@@ -59,7 +60,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             : collecting(dues, now) ? `Collecting from all members since ${formatDate(dues.start)}.`
             : `Starts ${formatDate(dues.start)} for all members. Reminder SMS go out ${smsDay && smsDay > now ? `on ${formatDate(smsDay)} (${s.reminderDaysBefore || 3} days before)` : "at the next daily run"}.`} />
         <div className="grid gap-6 p-5 lg:grid-cols-2">
-          {user.role === "ADMIN" ? <DuesCollectionForm on={dues.on} startDate={s.duesStartDate} /> : <p className="text-sm text-muted">Only administrators can start or change dues collection.</p>}
+          {isAdmin(user) ? <DuesCollectionForm on={dues.on} startDate={s.duesStartDate} /> : <p className="text-sm text-muted">Only administrators can start or change dues collection.</p>}
           <div>
             <div className="mb-2 text-sm font-semibold">Before the reminder SMS can go out</div>
             <ul className="space-y-1.5 text-sm">

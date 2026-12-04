@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { Badge, ButtonLink, Card, PageHeader, Progress, StatusBadge, Table, Td, Th } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function CampaignsAdmin() {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"], "/editorial");
+  await requireAccess("publish", "/editorial");
   const list = await db.campaign.findMany({ include: { _count: { select: { signatures: true } } }, orderBy: { updatedAt: "desc" } });
   return (
     <div>

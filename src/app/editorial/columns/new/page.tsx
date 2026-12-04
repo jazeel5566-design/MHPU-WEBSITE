@@ -1,4 +1,4 @@
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { writerOptions } from "@/lib/column-staff";
 import { PageHeader } from "@/components/ui";
 import { ColumnForm } from "@/components/editorial/column-form";
@@ -6,7 +6,7 @@ import { ColumnForm } from "@/components/editorial/column-form";
 export const metadata = { title: "New column" };
 
 export default async function NewColumn() {
-  await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"], "/editorial");
+  await requireAccess("publish", "/editorial");
   return (
     <div>
       <PageHeader kicker="Newsroom" title="New column" />

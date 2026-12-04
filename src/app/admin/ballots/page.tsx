@@ -1,7 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { flushClosedBallots } from "@/lib/ballots";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { deleteBallot } from "@/app/actions/admin";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
@@ -11,7 +11,7 @@ import { SubmitButton } from "@/components/submit-button";
 export const dynamic = "force-dynamic";
 
 export default async function BallotsAdmin() {
-  await requireRole(["ADMIN"], "/admin");
+  await requireAccess("elections", "/admin");
   const now = new Date();
   await flushClosedBallots(); // count any sealed votes once a ballot has closed
   const [ballots, eligible] = await Promise.all([

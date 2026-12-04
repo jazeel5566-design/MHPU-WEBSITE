@@ -1,26 +1,27 @@
 import { LayoutDashboard, FileText, Columns3, Megaphone, CalendarDays, FolderOpen, Images, PenSquare, ClipboardCheck, KeyRound, Camera } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePortal } from "@/lib/auth";
+import { can } from "@/lib/access";
 import { db } from "@/lib/db";
 import { PortalShell, portalSwitcher } from "@/components/portal-shell";
 
 export default async function EditorialLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR", "TREASURER"], "/editorial");
-  // The Treasurer comes here only for the photo gallery (Photo stories).
-  if (user.role === "TREASURER") {
+  const user = await requirePortal("editorial", "/editorial");
+  // Staff without writing access (e.g. the Treasurer) come here only for the photo gallery (Photo stories).
+  if (!can(user, "write")) {
     return (
-      <PortalShell portal="editorial" user={user} switcher={portalSwitcher(user.role, "/editorial", !!user.member)}
+      <PortalShell portal="editorial" user={user} switcher={portalSwitcher(user, "/editorial", !!user.member)}
         groups={[{ items: [{ href: "/editorial/photo-stories", label: "Photo stories", icon: Camera }] }]}>
         {children}
       </PortalShell>
     );
   }
-  const pub = user.role !== "AUTHOR";
+  const pub = can(user, "publish");
   const inReview = pub ? await db.post.count({ where: { status: "IN_REVIEW" } }) : 0;
   return (
     <PortalShell
       portal="editorial"
       user={user}
-      switcher={portalSwitcher(user.role, "/editorial", !!user.member)}
+      switcher={portalSwitcher(user, "/editorial", !!user.member)}
       groups={[
         { items: [
           { href: "/editorial", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -33,9 +34,9 @@ export default async function EditorialLayout({ children }: { children: React.Re
             { href: "/editorial/columns", label: "Columns", icon: Columns3 },
             { href: "/editorial/campaigns", label: "Campaigns", icon: Megaphone },
             { href: "/editorial/events", label: "Events", icon: CalendarDays },
-            { href: "/editorial/photo-stories", label: "Photo stories", icon: Camera },
-            { href: "/editorial/resources", label: "Documents", icon: FolderOpen },
           ] : []),
+          ...(can(user, "photoStories") ? [{ href: "/editorial/photo-stories", label: "Photo stories", icon: Camera }] : []),
+          ...(pub ? [{ href: "/editorial/resources", label: "Documents", icon: FolderOpen }] : []),
           { href: "/editorial/media", label: "Media library", icon: Images },
         ] },
         { title: "Account", items: [{ href: "/editorial/account", label: "My account", icon: KeyRound }] },

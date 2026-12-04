@@ -1,16 +1,17 @@
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { requireAccess } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { PostEditor } from "@/components/editorial/post-editor";
 import { columnChoices } from "@/lib/columns";
 import { COLUMN_CATEGORY } from "@/lib/constants";
+import { can } from "@/lib/access";
 
 export const metadata = { title: "New article" };
 
 export default async function NewPost({ searchParams }: { searchParams: Promise<{ column?: string }> }) {
-  const user = await requireRole(["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"], "/editorial");
+  const user = await requireAccess("write", "/editorial");
   const media = await db.media.findMany({ orderBy: { createdAt: "desc" }, take: 60, select: { url: true, alt: true } });
-  const canPublish = user.role !== "AUTHOR";
+  const canPublish = can(user, "publish");
   const columns = await columnChoices(user);
   // "Write in this column" links open the editor with the column already chosen.
   const { column } = await searchParams;
