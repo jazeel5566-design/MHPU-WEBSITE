@@ -18,7 +18,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const { type } = await searchParams;
   const lang = await getLang();
   const events = await db.event.findMany({
-    where: { published: true, startsAt: { gte: new Date(Date.now() - 864e5) }, ...(type ? { type } : {}) },
+    where: { published: true, visibility: { not: "SELECTED" }, startsAt: { gte: new Date(Date.now() - 864e5) }, ...(type ? { type } : {}) },
     orderBy: { startsAt: "asc" },
   });
   return (

@@ -6,6 +6,7 @@ import { PageHeader, EmptyState } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { meetingState, meetingWindow } from "@/lib/meetings";
 import { Video } from "lucide-react";
+import { eventsVisibleTo } from "@/lib/event-invites";
 import { Notice } from "@/components/ui";
 
 export const metadata = { title: "Events" };
@@ -14,7 +15,7 @@ export default async function MemberEvents({ searchParams }: { searchParams: Pro
   const { member } = await requireActiveMember();
   const sp = await searchParams;
   const events = await db.event.findMany({
-    where: { published: true, startsAt: { gte: new Date(Date.now() - 864e5) } },
+    where: { published: true, startsAt: { gte: new Date(Date.now() - 864e5) }, ...(await eventsVisibleTo(member)) },
     include: { _count: { select: { rsvps: true } }, rsvps: { where: { memberId: member.id }, select: { id: true } } },
     orderBy: { startsAt: "asc" },
   });

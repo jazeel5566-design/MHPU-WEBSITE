@@ -6,6 +6,7 @@ import { requireActiveMember } from "@/lib/auth";
 import { livePosts, liveOrder } from "@/lib/content";
 import { formatDate, timeAgo } from "@/lib/utils";
 import { CASE_TYPES, labelOf } from "@/lib/constants";
+import { eventsVisibleTo } from "@/lib/event-invites";
 import { Card, CardHeader, StatusBadge, ButtonLink, EmptyState, Notice } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function MemberDashboard() {
   const [cases, ballots, events, notices] = await Promise.all([
     db.case.findMany({ where: { memberId: member.id, status: { notIn: ["CLOSED"] } }, orderBy: { updatedAt: "desc" }, take: 3 }),
     db.ballot.findMany({ where: { opensAt: { lte: now }, closesAt: { gte: now } }, include: { voters: { where: { memberId: member.id }, select: { id: true } } }, orderBy: { closesAt: "asc" } }),
-    db.event.findMany({ where: { published: true, startsAt: { gte: now } }, include: { rsvps: { where: { memberId: member.id }, select: { id: true } } }, orderBy: { startsAt: "asc" }, take: 3 }),
+    db.event.findMany({ where: { published: true, startsAt: { gte: now }, ...(await eventsVisibleTo(member)) }, include: { rsvps: { where: { memberId: member.id }, select: { id: true } } }, orderBy: { startsAt: "asc" }, take: 3 }),
     db.post.findMany({ where: livePosts(["PUBLIC", "MEMBERS"]), orderBy: liveOrder, take: 4 }),
   ]);
   const duesOk = member.duesPaidUntil && member.duesPaidUntil >= now;

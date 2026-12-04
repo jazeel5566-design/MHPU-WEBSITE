@@ -11,6 +11,7 @@ import { getPhotoStories, savePhotoStories } from "@/lib/photo-stories";
 import { importLegacyPosts } from "@/lib/legacy-news";
 import { COLUMN_CATEGORY, COLUMN_PREFIX, EDITORIAL_BYLINE, POST_CATEGORIES } from "@/lib/constants";
 import { can } from "@/lib/access";
+import { emailEventInvitation, isGroupToken } from "@/lib/event-invites";
 import { staffIdsWithAccess } from "@/lib/staff-access";
 
 export type EState = { ok?: boolean; error?: string; message?: string };
@@ -268,7 +269,10 @@ export async function saveEvent(_: EState, fd: FormData): Promise<EState> {
     location: str(fd, "location") || "TBC",
     isOnline: fd.get("isOnline") === "on",
     type: str(fd, "type") || "MEETING",
-    visibility: str(fd, "visibility") === "MEMBERS" ? "MEMBERS" : "PUBLIC",
+    visibility: ["MEMBERS", "SELECTED"].includes(str(fd, "visibility")) ? str(fd, "visibility") : "PUBLIC",
+    inviteGroups: [...new Set(fd.getAll("inviteGroups").map(String))].filter(isGroupToken),
+    inviteMemberIds: [...new Set(fd.getAll("inviteMemberIds").map(String).filter(Boolean))],
+    includeInactive: fd.get("includeInactive") === "on",
     capacity: str(fd, "capacity") ? Number(str(fd, "capacity")) : null,
     cpdHours: str(fd, "cpdHours") ? Number(str(fd, "cpdHours")) : null,
     published: fd.get("published") === "on",
@@ -281,11 +285,24 @@ export async function saveEvent(_: EState, fd: FormData): Promise<EState> {
     if (!data.meetingUrl) return { error: "The meeting link must be a full https:// link, e.g. https://meet.google.com/abc-defg-hij" };
     data.isOnline = true;
   }
+  if (data.visibility === "SELECTED" && !data.inviteGroups.length && !data.inviteMemberIds.length) return { error: "Choose who the event is for: tick at least one group or add members." };
+  if (data.visibility !== "SELECTED") { data.inviteGroups = []; data.inviteMemberIds = []; }
   const e = id ? await db.event.update({ where: { id }, data }) : await db.event.create({ data });
   await audit(user.id, id ? "event_update" : "event_create", "Event", e.id, e.title);
+  // Invitation email: only for a published event, when "Email the invited members" is ticked.
+  let mail = "";
+  if (fd.get("notify") === "on") {
+    if (!e.published) mail = "No email sent: the event isn't published yet.";
+    else {
+      const r = await emailEventInvitation(e.id);
+      await audit(user.id, "event_email", "Event", e.id, r.ok ? `${r.sent} sent, ${r.noEmail} without email` : `failed: ${r.error}`);
+      mail = r.skipped ? "No email sent: email isn't set up on this site." : !r.ok ? `The email couldn't be sent (${r.error}).` + (r.sent ? ` ${r.sent} went out before the error.` : "")
+        : r.sent ? `Invitation emailed to ${r.sent} member${r.sent === 1 ? "" : "s"}.` + (r.noEmail ? ` ${r.noEmail} have no email address.` : "") : "Nobody to email: none of the invited members has an email address.";
+    }
+  }
   revalidateContent();
-  if (!id) redirect(`/editorial/events/${e.id}?saved=1`);
-  return { ok: true, message: "Event saved." };
+  if (!id) redirect(`/editorial/events/${e.id}?saved=1${mail ? "&mail=" + encodeURIComponent(mail) : ""}`);
+  return { ok: true, message: ["Event saved.", mail].filter(Boolean).join(" ") };
 }
 
 export async function deleteEvent(fd: FormData) {
