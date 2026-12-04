@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ArrowLeft, Plus, Trash2, UserMinus, UserPlus } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, UserMinus } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAccess } from "@/lib/auth";
 import { can } from "@/lib/access";
 import { saveGroup, addToGroup, removeFromGroup, deleteGroup } from "@/app/actions/groups";
 import { Card, CardHeader, Input, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { GroupMemberPicker } from "@/components/admin/group-member-picker";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Member groups" };
@@ -17,6 +18,8 @@ export default async function MemberGroups({ searchParams }: { searchParams: Pro
   const groups = await db.memberGroup.findMany({ orderBy: { name: "asc" } });
   const members = await db.member.findMany({ where: { id: { in: [...new Set(groups.flatMap((g) => g.memberIds))] } }, select: { id: true, fullName: true, membershipNo: true, employer: true, status: true } });
   const byId = new Map(members.map((m) => [m.id, m]));
+  const pickable = edit ? (await db.member.findMany({ where: { status: { not: "RESIGNED" } }, select: { id: true, fullName: true, membershipNo: true, employer: true, status: true }, orderBy: { fullName: "asc" } }))
+    .map((m) => ({ id: m.id, name: m.fullName, no: m.membershipNo, employer: m.employer, active: m.status === "ACTIVE" })) : [];
   return (
     <div className="space-y-6">
       <Link href="/admin/members" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4 rtl:rotate-180" /> Members</Link>
@@ -45,12 +48,8 @@ export default async function MemberGroups({ searchParams }: { searchParams: Pro
               {list.length === 0 && <li className="px-5 py-3 text-muted">No members in this group yet.</li>}
             </ul>
             {edit && (
-              <div className="grid gap-3 border-t border-line p-4 md:grid-cols-2">
-                <form action={addToGroup} className="flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="id" value={g.id} />
-                  <label className="min-w-0 flex-1 text-sm font-medium">Add members<Input name="numbers" placeholder="Membership numbers, e.g. MHPU-0012, MHPU-0094" className="mt-1" /></label>
-                  <SubmitButton size="sm" variant="outline"><UserPlus className="size-4" /> Add</SubmitButton>
-                </form>
+              <div className="grid items-start gap-3 border-t border-line p-4 md:grid-cols-2">
+                <GroupMemberPicker groupId={g.id} groupName={g.name} action={addToGroup} members={pickable.filter((m) => !g.memberIds.includes(m.id))} />
                 <form action={saveGroup} className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="id" value={g.id} />
                   <label className="min-w-0 flex-1 text-sm font-medium">Group name<Input name="name" defaultValue={g.name} className="mt-1" /></label>
