@@ -39,3 +39,11 @@ export function overdueWhere(c: DuesCollection, now = new Date()): Prisma.Member
 
 /** When dues became owed for a member who has never paid: joining date, but never before the start date. */
 export const owedFrom = (joinedAt: Date, start: Date | null) => (start && start > joinedAt ? start : joinedAt);
+
+/** What a new applicant pays with the join form: the registration fee, plus the first month once dues collection has started. */
+export function joiningFee(s: Pick<Settings, "registrationFee" | "monthlyDues" | "duesCollectionOn" | "duesStartDate">, now = new Date()) {
+  const registration = Number(s.registrationFee) || 0;
+  const months = collecting(duesCollectionOf(s), now) ? 1 : 0;
+  const dues = months * (Number(s.monthlyDues) || 100);
+  return { registration, months, dues, total: registration + dues };
+}

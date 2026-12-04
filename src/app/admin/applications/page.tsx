@@ -24,7 +24,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   return (
     <div>
       <PageHeader title="Membership applications"
-        desc="Check the ID copy against the details, then approve to issue a membership number and portal login."
+        desc="Check the ID copy and the payment slip against the details, then approve to issue a membership number and email the portal login."
         actions={user.role !== "ADMIN" ? undefined : <a href="/api/export/applications" className={buttonClass("outline")}><Download className="size-4" /> Export CSV</a>} />
       <div className="mb-4 flex gap-1">
         {["PENDING", "APPROVED", "REJECTED"].map((s) => <Link key={s} href={`/admin/applications?status=${s}`} className={cn("rounded-full px-3 py-1.5 text-sm font-semibold", status === s ? "bg-ink text-white" : "text-muted hover:bg-sand-100")}>{s.charAt(0) + s.slice(1).toLowerCase()}</Link>)}
@@ -61,6 +61,17 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                       <div className="text-center text-[11px] text-muted">Signature</div>
                     </div>
                   ) : <p className="text-sm text-amber-700">No signature</p>}
+                  <div className="text-xs font-bold uppercase tracking-wider text-muted">Payment</div>
+                  {a.paymentSlipFile ? (
+                    <div className="space-y-2 rounded-xl bg-white p-3 text-sm ring-1 ring-line">
+                      <div className="flex justify-between"><span className="text-muted">Registration fee</span><span className="font-semibold">MVR {a.paymentRegistration ?? 0}</span></div>
+                      {a.paymentMonths > 0 && <div className="flex justify-between"><span className="text-muted">First {a.paymentMonths > 1 ? `${a.paymentMonths} months` : "month"}</span><span className="font-semibold">MVR {a.paymentDues ?? 0}</span></div>}
+                      <div className="flex justify-between border-t border-line pt-2"><span className="font-semibold">Total to check</span><span className="font-bold">MVR {(a.paymentRegistration ?? 0) + (a.paymentDues ?? 0)}</span></div>
+                      {a.paymentReference && <div className="text-xs text-muted">Reference: <span className="font-mono">{a.paymentReference}</span></div>}
+                      <a href={`/api/applications/${a.id}/slip`} target="_blank" className="flex items-center gap-2 font-semibold text-brand-700 hover:underline"><FileText className="size-4" /> Transfer slip <ExternalLink className="ms-auto size-3.5 text-muted" /></a>
+                      {a.status === "PENDING" && <p className="text-xs text-muted">Check the slip shows this amount paid to the union&apos;s account before approving. Approving records the payment.</p>}
+                    </div>
+                  ) : <p className="text-sm text-muted">No payment slip with this application.</p>}
                   {a.status !== "PENDING" && (
                     <dl className="space-y-1 border-t border-line pt-3 text-xs">
                       <div className="text-xs font-bold uppercase tracking-wider text-muted">Office use</div>

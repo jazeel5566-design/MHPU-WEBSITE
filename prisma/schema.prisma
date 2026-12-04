@@ -141,6 +141,12 @@ model Application {
   receivedBy      String? // name of the officer who processed it (office use)
   reviewedAt      DateTime? // processed date (office use)
   memberId        String? // member record created on approval
+  // Joining payment by bank transfer (registration fee, plus the first month once dues collection has started)
+  paymentSlipFile     String? // private file: transfer slip
+  paymentReference    String?
+  paymentRegistration Float? // MVR registration fee expected when they applied
+  paymentDues         Float? // MVR for the first month(s), 0 before dues collection starts
+  paymentMonths       Int       @default(0)
   createdAt       DateTime  @default(now())
 }
 

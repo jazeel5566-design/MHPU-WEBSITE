@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { shrinkImage } from "@/lib/shrink-image";
 import { matchWorkplaceUnion, workplacesOf } from "@/lib/workplace";
 import { useT } from "@/components/lang-provider";
+import { JoinPaymentStep, type JoinPayment } from "./join-payment";
 
 const ICONS: Record<string, React.ElementType> = { nurse: HeartPulse, doctor: Stethoscope, allied: FlaskConical, community: Building2, support: Users, expat: Globe2 };
 const MAX = 4 * 1024 * 1024; // server/Vercel limit per upload
@@ -28,7 +29,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function JoinForm({ professions = PROFESSIONS, dues, registration, unions }: { professions?: string[]; dues: number; registration: number; unions: { id: string; name: string; workplace: string | null; matchNames: string | null }[] }) {
+export function JoinForm({ professions = PROFESSIONS, dues, registration, unions, payment }: { professions?: string[]; dues: number; registration: number; unions: { id: string; name: string; workplace: string | null; matchNames: string | null }[]; payment?: JoinPayment | null }) {
   const T = useT();
   const [state, action] = useActionState<FormState, FormData>(applyToJoin, {});
   const [cat, setCat] = useState("");
@@ -36,6 +37,7 @@ export function JoinForm({ professions = PROFESSIONS, dues, registration, unions
   const [fileErr, setFileErr] = useState("");
   const [preview, setPreview] = useState("");
   const [signed, setSigned] = useState(false);
+  const [slipBytes, setSlipBytes] = useState(0);
   const [employer, setEmployer] = useState("");
   const [profession, setProfession] = useState("");
   const matched = matchWorkplaceUnion(employer, unions);
@@ -47,7 +49,7 @@ export function JoinForm({ professions = PROFESSIONS, dues, registration, unions
       <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-10 text-center">
         <CheckCircle2 className="mx-auto size-14 text-emerald-600" />
         <h2 className="mt-4 text-2xl font-extrabold">{T("Application received")} — {T("thank you")}, {first}!</h2>
-        <p className="mx-auto mt-2 max-w-md text-muted">{T("Your membership application has been submitted to the Maldives Health Professionals Union. Our office will review it and contact you. Once approved you'll receive your membership number and member-portal login.")}</p>
+        <p className="mx-auto mt-2 max-w-md text-muted">{T("Your membership application has been submitted to the Maldives Health Professionals Union. Our office will review it and your payment. Once approved, we'll email your membership number and member-portal login.")}</p>
         <div className="mt-5 inline-block rounded-xl bg-white px-5 py-3 font-mono text-lg font-bold ring-1 ring-emerald-200">{T("Reference:")} {ref}</div>
         <div className="mt-6"><ButtonLink href="/" variant="outline">{T("Back to home")}</ButtonLink></div>
       </div>
@@ -73,7 +75,9 @@ export function JoinForm({ professions = PROFESSIONS, dues, registration, unions
 
   return (
     <form action={action} className="space-y-6" onSubmit={(e) => {
-      if (!signed) { e.preventDefault(); document.getElementById("sig")?.scrollIntoView({ behavior: "smooth", block: "center" }); alert("Please sign in the signature box before submitting."); }
+      if (!signed) { e.preventDefault(); document.getElementById("sig")?.scrollIntoView({ behavior: "smooth", block: "center" }); alert("Please sign in the signature box before submitting."); return; }
+      // Everything is sent in one request, which is limited to about 4.5 MB.
+      if ((file?.size ?? 0) + slipBytes > 4.2 * 1024 * 1024) { e.preventDefault(); alert(T("Your ID copy and slip together are too large. Please upload smaller photos (or photos instead of PDFs).")); }
     }}>
       <input type="text" name="company_website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       <Step n={1} title={T("Which best describes you?")}>
@@ -148,7 +152,13 @@ export function JoinForm({ professions = PROFESSIONS, dues, registration, unions
         {fileErr && <p className="mt-2 text-sm text-red-600">{fileErr}</p>}
       </Step>
 
-      <Step n={5} title={T("Declaration")}>
+      {payment && (
+        <Step n={5} title={T("Joining fee")}>
+          <JoinPaymentStep payment={payment} maxBytes={MAX} onSize={setSlipBytes} />
+        </Step>
+      )}
+
+      <Step n={payment ? 6 : 5} title={T("Declaration")}>
         <blockquote className="rounded-xl border border-brand-100 bg-brand-50 p-4 text-sm leading-relaxed text-ink">{T(DECLARATION)}</blockquote>
         <div id="sig" className="mt-5">
           <div className="mb-1.5 text-sm font-medium">{T("Signature")} <span className="text-coral-600">*</span></div>
