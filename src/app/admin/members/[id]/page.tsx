@@ -51,7 +51,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <Card><CardHeader title="Member details" desc={canEdit ? undefined : "Read-only: only the Administrator and Treasurer can edit"} /><div className="p-5">
-            <MemberEditForm readOnly={!canEdit} affiliates={affiliates} extraProfessions={await getExtraProfessions()} m={{ ...m, duesPaidUntil: m.duesPaidUntil?.toISOString().slice(0, 10) ?? "", joinedAt: m.joinedAt.toISOString().slice(0, 10), userTitle: m.user?.title ?? null, hasLogin: !!m.user }} />
+            <MemberEditForm readOnly={!canEdit} affiliates={affiliates} extraProfessions={await getExtraProfessions()} m={{ ...m, duesPaidUntil: m.duesPaidUntil?.toISOString().slice(0, 10) ?? "", joinedAt: m.joinedAt.toISOString().slice(0, 10), userTitle: m.user?.title ?? null, hasLogin: !!m.user, version: m.updatedAt.toISOString() }} />
           </div></Card>
           <Card>
             <CardHeader title={`Cases (${m.cases.length})`} />

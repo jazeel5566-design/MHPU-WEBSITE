@@ -46,7 +46,7 @@ export function ApproveForm({ id, affiliates, defaultAffiliateId, otherProfessio
   );
 }
 
-type M = { userTitle?: string | null; hasLogin?: boolean; id: string; fullName: string; phone: string; email: string; idNumber: string; address: string | null; nationality: string; joinedAt: string; unionMemberNo: string | null; needsReview: boolean; reviewNote: string | null; profession: string; role: string | null; employer: string; atoll: string; status: string; affiliateId: string | null; isRep: boolean; notes: string | null; duesPaidUntil: string };
+type M = { version?: string; userTitle?: string | null; hasLogin?: boolean; id: string; fullName: string; phone: string; email: string; idNumber: string; address: string | null; nationality: string; joinedAt: string; unionMemberNo: string | null; needsReview: boolean; reviewNote: string | null; profession: string; role: string | null; employer: string; atoll: string; status: string; affiliateId: string | null; isRep: boolean; notes: string | null; duesPaidUntil: string };
 
 export function MemberEditForm({ m, affiliates, readOnly, extraProfessions = [] }: { m: M; affiliates: { id: string; name: string }[]; readOnly?: boolean; extraProfessions?: string[] }) {
   const [state, action] = useActionState<AState, FormData>(updateMember, {});
@@ -54,7 +54,8 @@ export function MemberEditForm({ m, affiliates, readOnly, extraProfessions = [] 
     <form action={action} className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2"><Result state={state} /></div>
       <input type="hidden" name="id" value={m.id} />
-      <fieldset disabled={readOnly} className="contents">
+      {/* Keyed by the record's last update so the fields reload with the saved values (selects otherwise snap back). */}
+      <fieldset key={m.version} disabled={readOnly} className="contents">
         <Field label="Full name"><Input name="fullName" defaultValue={m.fullName} /></Field>
         <Field label="Phone"><Input name="phone" defaultValue={m.phone} /></Field>
         <Field label="Email" hint={m.hasLogin ? "Also changes the email they sign in with." : undefined}><Input name="email" type="email" defaultValue={m.email} /></Field>
