@@ -68,7 +68,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
               {[["Union number", m.unionMemberNo ?? "—"], ["Email", m.email || "—"], ["Phone", m.phone || "—"], ["Address", m.address ?? "—"], ["ID / passport", canEdit ? m.idNumber : m.idNumber.replace(/.(?=.{3})/g, "•")], ["Nationality", m.nationality], ["Location", [m.island, m.atoll].filter(Boolean).join(", ")], ["Last login", formatDateTime(m.user?.lastLoginAt)], ["Automatic payment", m.autopay ? `On · ${m.autopayMonths} month(s)${m.autopayCardLabel ? ` · ${m.autopayCardLabel}` : " · pay link by SMS"}` : "Off"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3 px-5 py-2.5"><dt className="text-muted">{k}</dt><dd className="break-all text-end font-medium">{v}</dd></div>)}
             </dl>
           </Card>
-          {(isAdmin || user.role === "TREASURER") && <Card><CardHeader title="Record a dues payment" /><div className="p-5"><PaymentForm memberId={m.id} dues={Number(s.monthlyDues) || 100} /></div></Card>}
+          {(isAdmin || user.role === "TREASURER") && <Card><CardHeader title="Record a payment" /><div className="p-5"><PaymentForm memberId={m.id} dues={Number(s.monthlyDues) || 100} registrationFee={Number(s.registrationFee) || 100} /></div></Card>}
           <Card>
             <CardHeader title="Payment history" />
             <ul className="divide-y divide-line text-sm">

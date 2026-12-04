@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { KeyRound } from "lucide-react";
 import {
   approveApplication, updateMember, recordPayment, resetPassword, staffReply, createBallot,
@@ -79,21 +79,30 @@ export function MemberEditForm({ m, affiliates, readOnly, extraProfessions = [] 
   );
 }
 
-export function PaymentForm({ memberId, dues }: { memberId: string; dues: number }) {
+export function PaymentForm({ memberId, dues, registrationFee }: { memberId: string; dues: number; registrationFee: number }) {
   const [state, action] = useActionState<AState, FormData>(recordPayment, {});
+  const [kind, setKind] = useState<"dues" | "registration">("dues");
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (state.ok) ref.current?.reset(); }, [state]);
+  useEffect(() => { if (state.ok) { ref.current?.reset(); setKind("dues"); } }, [state]);
+  const reg = kind === "registration";
   return (
     <form ref={ref} action={action} className="space-y-3">
       <Result state={state} />
       <input type="hidden" name="memberId" value={memberId} />
+      <Field label="Payment for">
+        <Select name="kind" value={kind} onChange={(e) => setKind(e.target.value as "dues" | "registration")}>
+          <option value="dues">Monthly dues</option>
+          <option value="registration">Registration fee</option>
+        </Select>
+      </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Amount (MVR)"><Input name="amount" type="number" step="0.01" defaultValue={dues} required /></Field>
-        <Field label="Months covered"><Input name="months" type="number" min={1} defaultValue={1} /></Field>
-        <Field label="Period"><Input name="period" placeholder="2026-11" /></Field>
+        <Field label="Amount (MVR)"><Input key={kind} name="amount" type="number" step="0.01" defaultValue={reg ? registrationFee : dues} required /></Field>
+        {!reg && <Field label="Months covered"><Input name="months" type="number" min={1} defaultValue={1} /></Field>}
+        {!reg && <Field label="Period"><Input name="period" placeholder="2026-11" /></Field>}
         <Field label="Method"><Select name="method" defaultValue="BANK_TRANSFER"><option value="BANK_TRANSFER">Bank transfer</option><option value="SALARY_DEDUCTION">Salary deduction</option><option value="CASH">Cash</option><option value="CARD">Card</option></Select></Field>
       </div>
       <Field label="Reference"><Input name="reference" /></Field>
+      {reg && <p className="text-xs text-slate-500">Records the registration fee only: no dues months are added. An inactive member becomes active.</p>}
       <SubmitButton size="sm">Record payment</SubmitButton>
     </form>
   );
