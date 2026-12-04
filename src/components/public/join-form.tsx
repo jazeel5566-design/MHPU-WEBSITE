@@ -1,6 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
-import { CheckCircle2, Stethoscope, HeartPulse, FlaskConical, Building2, Users, Globe2, FileUp, FileText, X } from "lucide-react";
+import { useActionState, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Stethoscope, HeartPulse, FlaskConical, Building2, Users, Globe2, FileUp, FileText, X } from "lucide-react";
 import { applyToJoin, type FormState } from "@/app/actions/public";
 import { ATOLLS, JOIN_CATEGORIES, PROFESSIONS } from "@/lib/constants";
 import { Field, Input, Notice, Select, ButtonLink } from "@/components/ui";
@@ -40,6 +40,10 @@ export function JoinForm({ professions = PROFESSIONS, dues, registration, unions
   const [slipBytes, setSlipBytes] = useState(0);
   const [employer, setEmployer] = useState("");
   const [profession, setProfession] = useState("");
+  // With a joining fee, the form has two screens: the application, then the payment.
+  const [page, setPage] = useState<1 | 2>(1);
+  const formRef = useRef<HTMLFormElement>(null);
+  const page1Ref = useRef<HTMLDivElement>(null);
   const matched = matchWorkplaceUnion(employer, unions);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -73,13 +77,38 @@ export function JoinForm({ professions = PROFESSIONS, dues, registration, unions
     if (out.type.startsWith("image/")) setPreview(URL.createObjectURL(out));
   }
 
+  /** Check the first screen before showing the payment screen. */
+  function next() {
+    for (const el of page1Ref.current!.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select, textarea")) {
+      if (el.checkValidity()) continue;
+      if (el.type === "file") { setFileErr(T("Please upload a copy of your National ID or passport.")); el.closest("fieldset")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+      el.reportValidity(); return;
+    }
+    if (!signed) { document.getElementById("sig")?.scrollIntoView({ behavior: "smooth", block: "center" }); alert(T("Please sign in the signature box before submitting.")); return; }
+    setPage(2);
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  function back() {
+    setPage(1);
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  const twoPages = !!payment;
+
   return (
-    <form action={action} className="space-y-6" onSubmit={(e) => {
-      if (!signed) { e.preventDefault(); document.getElementById("sig")?.scrollIntoView({ behavior: "smooth", block: "center" }); alert("Please sign in the signature box before submitting."); return; }
+    <form ref={formRef} action={action} className="scroll-mt-24 space-y-6" onSubmit={(e) => {
+      if (twoPages && page === 1) { e.preventDefault(); next(); return; }
+      if (!signed) { e.preventDefault(); setPage(1); document.getElementById("sig")?.scrollIntoView({ behavior: "smooth", block: "center" }); alert(T("Please sign in the signature box before submitting.")); return; }
       // Everything is sent in one request, which is limited to about 4.5 MB.
       if ((file?.size ?? 0) + slipBytes > 4.2 * 1024 * 1024) { e.preventDefault(); alert(T("Your ID copy and slip together are too large. Please upload smaller photos (or photos instead of PDFs).")); }
     }}>
       <input type="text" name="company_website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+      {twoPages && (
+        <ol className="flex gap-2 text-sm font-semibold" aria-label={T("Steps")}>
+          <li className={cn("flex-1 rounded-full px-4 py-2 text-center", page === 1 ? "bg-brand-900 text-white" : "bg-sand-100 text-muted")}>1 · {T("Application")}</li>
+          <li className={cn("flex-1 rounded-full px-4 py-2 text-center", page === 2 ? "bg-brand-900 text-white" : "bg-sand-100 text-muted")}>2 · {T("Payment")}</li>
+        </ol>
+      )}
+      <div ref={page1Ref} hidden={twoPages && page !== 1} className="space-y-6">
       <Step n={1} title={T("Which best describes you?")}>
         <p className="-mt-1 mb-4 text-sm text-muted">{T("Optional — helps us connect you with the right affiliated union and rep.")}</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -152,13 +181,7 @@ export function JoinForm({ professions = PROFESSIONS, dues, registration, unions
         {fileErr && <p className="mt-2 text-sm text-red-600">{fileErr}</p>}
       </Step>
 
-      {payment && (
-        <Step n={5} title={T("Joining fee")}>
-          <JoinPaymentStep payment={payment} maxBytes={MAX} onSize={setSlipBytes} />
-        </Step>
-      )}
-
-      <Step n={payment ? 6 : 5} title={T("Declaration")}>
+      <Step n={5} title={T("Declaration")}>
         <blockquote className="rounded-xl border border-brand-100 bg-brand-50 p-4 text-sm leading-relaxed text-ink">{T(DECLARATION)}</blockquote>
         <div id="sig" className="mt-5">
           <div className="mb-1.5 text-sm font-medium">{T("Signature")} <span className="text-coral-600">*</span></div>
@@ -181,8 +204,25 @@ export function JoinForm({ professions = PROFESSIONS, dues, registration, unions
         </ul>
       </Step>
 
+      </div>
+
+      {payment && (
+        <div hidden={page !== 2} className="space-y-6">
+          <Step n={6} title={T("Joining fee")}>
+            <JoinPaymentStep payment={payment} maxBytes={MAX} onSize={setSlipBytes} />
+          </Step>
+        </div>
+      )}
+
       {state.error && <Notice tone="red">{state.error}</Notice>}
-      <SubmitButton variant="coral" size="lg" pendingText={T("Submitting…")} className="w-full">{T("Submit application")}</SubmitButton>
+      {twoPages && page === 1 ? (
+        <button type="button" onClick={next} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-coral-600 px-6 text-base font-semibold text-white hover:bg-coral-700">{T("Next: payment")} <ArrowRight className="size-5 rtl:rotate-180" /></button>
+      ) : (
+        <div className="flex flex-col-reverse gap-3 sm:flex-row">
+          {twoPages && <button type="button" onClick={back} className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-line bg-white px-6 font-semibold text-ink hover:bg-sand-50"><ArrowLeft className="size-5 rtl:rotate-180" /> {T("Back")}</button>}
+          <SubmitButton variant="coral" size="lg" pendingText={T("Submitting…")} className="w-full sm:flex-1">{T("Submit application")}</SubmitButton>
+        </div>
+      )}
     </form>
   );
 }
