@@ -35,8 +35,9 @@ export async function addToGroup(fd: FormData) {
   if (!g) back(msg("error", "Group not found."));
   const raw = str(fd, "numbers").toUpperCase().split(/[\s,;]+/).filter(Boolean);
   const nos = raw.map((n) => (/^\d+$/.test(n) ? `MHPU-${n.padStart(4, "0")}` : n));
-  if (!nos.length) back(msg("error", "Type one or more membership numbers, e.g. MHPU-0012."), `#g-${id}`);
-  const found = await db.member.findMany({ where: { membershipNo: { in: nos } }, select: { id: true, membershipNo: true } });
+  const ids = [...new Set(fd.getAll("memberIds").map(String).filter(Boolean))];
+  if (!nos.length && !ids.length) back(msg("error", "Search for a member and pick them first."), `#g-${id}`);
+  const found = await db.member.findMany({ where: { OR: [{ membershipNo: { in: nos } }, { id: { in: ids } }] }, select: { id: true, membershipNo: true } });
   const missing = nos.filter((n) => !found.some((m) => m.membershipNo === n));
   const memberIds = [...new Set([...g!.memberIds, ...found.map((m) => m.id)])];
   await db.memberGroup.update({ where: { id }, data: { memberIds } });
