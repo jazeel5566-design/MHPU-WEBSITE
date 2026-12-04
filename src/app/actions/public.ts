@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { str } from "@/lib/utils";
 import { formLimit } from "@/lib/security";
+import { getSettings } from "@/lib/settings";
+import { joiningFee } from "@/lib/dues";
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { livePosts } from "@/lib/content";
@@ -13,7 +15,7 @@ import { REACTION_KINDS, VISITOR_COOKIE, takesReactions, reactionsFor, visitorId
 
 /** Hidden field real people never see; bots that fill it get a fake success. */
 const isBot = (fd: FormData) => str(fd, "company_website") !== "";
-import { saveIdDocument, saveSignature } from "@/lib/storage";
+import { saveIdDocument, saveDuesSlip, saveSignature } from "@/lib/storage";
 import { matchWorkplaceUnion } from "@/lib/workplace";
 
 export type FormState = { ok?: boolean; error?: string; message?: string };
@@ -83,6 +85,12 @@ export async function applyToJoin(_: FormState, fd: FormData): Promise<FormState
   if (!(idFile instanceof File) || idFile.size === 0) return { error: "Please upload a copy of your National ID or passport." };
   const signature = str(fd, "signature");
   if (!signature) return { error: "Please sign in the signature box before submitting." };
+  // Joining payment: the registration fee (plus the first month once dues collection has started), by bank transfer.
+  const settings = await getSettings();
+  const fee = joiningFee(settings);
+  const payByTransfer = !!settings.bankAccountNumber.trim() && fee.total > 0;
+  const slip = fd.get("paymentSlip");
+  if (payByTransfer && (!(slip instanceof File) || slip.size === 0)) return { error: `Please upload the slip for your MVR ${fee.total} transfer.` };
 
   const { consent, declarationDate, professionOther, ...data } = r.data;
   // "Other" asks the applicant to say what their profession is; it's stored as "Other: <their words>".
@@ -101,10 +109,11 @@ export async function applyToJoin(_: FormState, fd: FormData): Promise<FormState
   const member = await db.member.findFirst({ where: { OR: [{ email: data.email }, { idNumber: data.idNumber }] } });
   if (member) return { error: "You appear to be a member already. Try logging in to the member portal." };
 
-  let idDocFile: string, signatureFile: string;
+  let idDocFile: string, signatureFile: string, paymentSlipFile: string | null = null;
   try {
     idDocFile = await saveIdDocument(idFile);
     signatureFile = await saveSignature(signature);
+    if (payByTransfer) paymentSlipFile = await saveDuesSlip(slip as File);
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -118,6 +127,10 @@ export async function applyToJoin(_: FormState, fd: FormData): Promise<FormState
       declarationDate: new Date(declarationDate),
       profession: data.profession || null, atoll: data.atoll || null, island: data.island || null,
       category: data.category || null, referredBy: data.referredBy || null, affiliateId: data.affiliateId || null,
+      ...(paymentSlipFile ? {
+        paymentSlipFile, paymentReference: str(fd, "paymentReference").slice(0, 60) || null,
+        paymentRegistration: fee.registration, paymentDues: fee.dues, paymentMonths: fee.months,
+      } : {}),
     },
   });
   revalidatePath("/admin", "layout");

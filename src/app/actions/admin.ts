@@ -8,12 +8,13 @@ import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str, optStr } from "@/lib/utils";
-import { DEFAULT_SETTINGS } from "@/lib/settings";
+import { DEFAULT_SETTINGS, getSettings } from "@/lib/settings";
 import { ROLES, APPLICATION_APPROVERS, MEMBER_EDITORS, SITE_PHOTO_EDITORS } from "@/lib/constants";
 import { removeApplicationFiles, saveImage } from "@/lib/storage";
 import { SITE_PHOTOS, settingKey, type SitePhotoKey } from "@/lib/site-photos";
 import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
 import { unionNumberFor } from "@/lib/unions";
+import { sendEmail } from "@/lib/email";
 
 export type AState = { ok?: boolean; error?: string; message?: string; tempPassword?: string };
 
@@ -36,6 +37,30 @@ async function nextMembershipNo() {
 
 // ─── Applications ───────────────────────────────────────────────────
 
+/** "Your membership is approved" email with the sign-in details (the password must be changed at first sign-in). */
+async function sendApprovalEmail(app: { fullName: string; email: string; reference: string; paymentSlipFile: string | null }, membershipNo: string, pw: string, paid: { duesPaidUntil: Date | null; months: number }, duesStart: Date | null) {
+  const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const s = await getSettings();
+  const dues = Number(s.monthlyDues) || 100;
+  const duesLine = paid.duesPaidUntil
+    ? `**Dues:** your registration fee and first month's dues are recorded. Your dues are paid until ${fmt(paid.duesPaidUntil)}; after that, pay MVR ${dues} a month under Dues & payments.`
+    : duesStart && duesStart > new Date()
+      ? `**Dues:** ${app.paymentSlipFile ? "your registration fee is recorded. " : ""}Monthly dues of MVR ${dues} start on ${fmt(duesStart)}; pay them under Dues & payments after signing in.`
+      : `**Dues:** monthly dues are MVR ${dues}; pay them under Dues & payments after signing in.`;
+  return sendEmail({
+    to: app.email, name: app.fullName, subject: "Your MHPU membership is approved", tag: "membership-approved",
+    paragraphs: [
+      `Dear ${app.fullName},`,
+      `Welcome to the Maldives Health Professionals Union. Your membership application (${app.reference}) has been approved.`,
+      `Membership number: **${membershipNo}**`,
+      `Sign in to the member portal at https://mhpu.org/login\nUsername: **${membershipNo}** (or this email address)\nTemporary password: **${pw}**`,
+      `After signing in you'll be asked to choose your own password. Please keep it private.`,
+      duesLine,
+      `Maldives Health Professionals Union\ninfo@mhpu.org`,
+    ],
+  });
+}
+
 export async function approveApplication(_: AState, fd: FormData): Promise<AState> {
   const admin = await requireRole([...APPLICATION_APPROVERS], "/admin");
   const app = await db.application.findUnique({ where: { id: str(fd, "id") } });
@@ -48,23 +73,37 @@ export async function approveApplication(_: AState, fd: FormData): Promise<AStat
   const nationality = /^maldives$/i.test(app.country.trim()) ? "Maldivian" : app.country;
   // "Other: …" professions: staff may correct the wording, and it's added to the dropdown.
   const newProfession = optStr(fd, "newProfession");
-  await db.$transaction(async (tx) => {
+  const collection = await duesCollection();
+  const paid = await db.$transaction(async (tx) => {
     const profession = newProfession ? await addExtraProfession(tx, newProfession) : app.profession ?? app.jobTitle;
     const user = await tx.user.create({ data: { email: app.email, name: app.fullName, role: "MEMBER", passwordHash: await bcrypt.hash(pw, 10), mustChangePassword: true } });
+    // Joining payment sent with the application (staff checked the slip before approving).
+    const months = app.paymentSlipFile ? app.paymentMonths : 0;
+    let duesPaidUntil: Date | null = null;
+    if (months > 0) { duesPaidUntil = duesBase(null, collection.start); duesPaidUntil.setMonth(duesPaidUntil.getMonth() + months); }
     const member = await tx.member.create({
       data: {
         membershipNo, fullName: app.fullName, idNumber: app.idNumber, nationality, address: app.address, phone: app.phone, email: app.email,
         profession, role: app.jobTitle, employer: app.employer, atoll: app.atoll ?? "Not specified", island: app.island,
-        userId: user.id, status: "ACTIVE", // approved applicants are active straight away
+        userId: user.id, status: "ACTIVE", duesPaidUntil, // approved applicants are active straight away
         ...(await unionNumberFor(tx, affiliateId ?? null)),
       },
     });
+    if (app.paymentSlipFile) {
+      const ref = app.paymentReference ?? app.reference;
+      if (app.paymentRegistration) await tx.payment.create({ data: { memberId: member.id, amount: app.paymentRegistration, period: "Registration fee", method: "BANK_TRANSFER", reference: ref, paidAt: app.createdAt } });
+      if (months > 0 && app.paymentDues) await tx.payment.create({ data: { memberId: member.id, amount: app.paymentDues, period: `${months} month${months > 1 ? "s" : ""}`, method: "BANK_TRANSFER", reference: ref, paidAt: app.createdAt } });
+    }
     await tx.application.update({ where: { id: app.id }, data: { status: "APPROVED", reviewedAt: new Date(), receivedBy: admin.name, memberId: member.id, reviewNote: optStr(fd, "note") } });
+    return { duesPaidUntil, months };
   });
   await audit(admin.id, "application_approve", "Application", app.id, `${app.fullName} → ${membershipNo}`);
+  const mail = await sendApprovalEmail(app, membershipNo, pw, paid, collection.start);
+  await audit(admin.id, mail.ok ? "approval_email_sent" : "approval_email_failed", "Application", app.id, mail.ok ? app.email : mail.error);
   // No revalidate here: the list would re-render and remove this card before the
   // admin has copied the temporary password. The "Done" link refreshes the list.
-  return { ok: true, message: `${app.fullName} approved as ${membershipNo}. Share these login details securely:`, tempPassword: `${app.email} / ${pw}` };
+  const emailNote = mail.ok ? `The login details were emailed to ${app.email}.` : `The email could not be sent (${mail.error}). Share these login details securely:`;
+  return { ok: true, message: `${app.fullName} approved as ${membershipNo}. ${emailNote}`, tempPassword: `${membershipNo} / ${pw}` };
 }
 
 export async function rejectApplication(fd: FormData) {
@@ -81,7 +120,7 @@ export async function deleteApplication(fd: FormData) {
   const admin = await requireRole([...ADMIN], "/admin");
   const app = await db.application.findUnique({ where: { id: str(fd, "id") } });
   if (!app) return;
-  await removeApplicationFiles([app.idDocFile, app.signatureFile]);
+  await removeApplicationFiles([app.idDocFile, app.signatureFile, app.paymentSlipFile]);
   await db.application.delete({ where: { id: app.id } });
   await audit(admin.id, "application_delete", "Application", app.id, `${app.reference} ${app.fullName}`);
   revalidatePath("/admin", "layout");
