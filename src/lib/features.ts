@@ -38,6 +38,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { key: "site.newsletter", label: "Newsletter sign-up in the footer" },
       { key: "site.reactions", label: "Reactions (👍 👎 ❤️) on featured articles and columns" },
       { key: "site.footerContact", label: "Contact details in the footer" },
+      { key: "site.footerPhone", label: "Footer: phone number", desc: "Hides only the phone line in the footer contact details; email and address stay.", needs: ["site.footerContact"] },
       { key: "site.social", label: "Social media links in the footer" },
     ],
   },

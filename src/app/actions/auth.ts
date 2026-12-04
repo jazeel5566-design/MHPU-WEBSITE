@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { createSession, destroySession, homeFor, getCurrentUser } from "@/lib/auth";
+import { withAccess } from "@/lib/staff-access";
 import { audit } from "@/lib/audit";
 import { str } from "@/lib/utils";
 import { MIN_PASSWORD_LENGTH, MIN_STAFF_PASSWORD_LENGTH } from "@/lib/constants";
@@ -61,7 +62,7 @@ export async function login(_: LoginState, fd: FormData): Promise<LoginState> {
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await createSession(user);
   await audit(user.id, "login", "User", user.id);
-  redirect(safePath(next, homeFor(user)));
+  redirect(safePath(next, homeFor(await withAccess(user))));
 }
 
 export async function logout() {

@@ -112,7 +112,7 @@ export default async function PublicLayout({ children }: { children: React.React
           {f.on("site.footerContact") && <div>
             <div className="mb-3 text-sm font-semibold text-white">{T("Contact")}</div>
             <ul className="space-y-2.5 text-sm text-brand-200">
-              <li className="flex gap-2"><Phone className="mt-0.5 size-4 shrink-0" /><span dir="ltr">{settings.hotline}</span></li>
+              {f.on("site.footerPhone") && !!settings.hotline && <li className="flex gap-2"><Phone className="mt-0.5 size-4 shrink-0" /><span dir="ltr">{settings.hotline}</span></li>}
               <li className="flex gap-2"><Mail className="mt-0.5 size-4 shrink-0" />{settings.email}</li>
               <li className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0" />{settings.address}</li>
             </ul>

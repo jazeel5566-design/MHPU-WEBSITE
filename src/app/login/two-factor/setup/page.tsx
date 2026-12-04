@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { withAccess } from "@/lib/staff-access";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { homeFor } from "@/lib/auth";
@@ -15,8 +16,8 @@ export default async function TwoFactorSetupPage() {
   const s = await setupSubject();
   if (!s) redirect("/login?expired=1");
   const { user } = s;
-  if (!isStaffRole(user.role)) redirect(homeFor(user));
-  if (user.totpEnabledAt) redirect(s.mode === "pending" ? "/login/two-factor" : homeFor(user));
+  if (!isStaffRole(user.role)) redirect(homeFor(await withAccess(user)));
+  if (user.totpEnabledAt) redirect(s.mode === "pending" ? "/login/two-factor" : homeFor(await withAccess(user)));
 
   // Keep the same key while setup is unfinished, so a reload doesn't break a half-scanned code.
   let secret = user.totpSecret ? decryptSecret(user.totpSecret) : null;

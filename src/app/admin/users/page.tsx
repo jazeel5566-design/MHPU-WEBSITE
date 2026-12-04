@@ -1,10 +1,11 @@
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { updateStaff, deleteStaff, linkStaffMember, unlinkStaffMember, saveStaffRole, deleteStaffRole } from "@/app/actions/admin";
+import { updateStaff, deleteStaff, linkStaffMember, unlinkStaffMember, saveStaffRole, deleteStaffRole, saveRoleAccess, resetRoleAccess } from "@/app/actions/admin";
 import { Check, Link2, Plus, RotateCcw, Trash2, Unlink } from "lucide-react";
 import { resetStaffTwoFactor } from "@/app/actions/two-factor";
-import { ROLE_LABELS, ROLES, type Role } from "@/lib/constants";
-import { AREAS, accessFor, roleNames } from "@/lib/access";
+import { ROLE_LABELS, ROLES } from "@/lib/constants";
+import { AREAS, EDITABLE_ROLES, accessFor, areasOfRole, defaultAreasOf, roleNames } from "@/lib/access";
+import { getRoleAccess } from "@/lib/staff-access";
 import { timeAgo } from "@/lib/utils";
 import { Badge, Card, CardHeader, Input, Notice, PageHeader, Select, Table, Td, Th } from "@/components/ui";
 import { StaffForm } from "@/components/admin/forms";
@@ -12,14 +13,16 @@ import { SubmitButton } from "@/components/submit-button";
 
 export const dynamic = "force-dynamic";
 
-export default async function UsersAdmin({ searchParams }: { searchParams: Promise<{ error?: string; deleted?: string; linked?: string; unlinked?: string; reset2fa?: string; saved?: string; roleDeleted?: string }> }) {
+export default async function UsersAdmin({ searchParams }: { searchParams: Promise<{ error?: string; deleted?: string; linked?: string; unlinked?: string; reset2fa?: string; saved?: string; roleDeleted?: string; accessSaved?: string; accessReset?: string }> }) {
   const me = await requireAdmin("/admin");
   const sp = await searchParams;
-  const [staff, members, customRoles] = await Promise.all([
+  const [staff, members, customRoles, roleAccess] = await Promise.all([
     db.user.findMany({ where: { role: { not: "MEMBER" } }, include: { member: { select: { membershipNo: true, status: true } } }, orderBy: [{ role: "asc" }, { name: "asc" }] }),
     db.member.findMany({ select: { membershipNo: true, fullName: true, user: { select: { role: true } } } }),
     db.staffRole.findMany({ orderBy: { name: "asc" } }),
+    getRoleAccess(),
   ]);
+  const changedRoles = EDITABLE_ROLES.filter((r) => areasOfRole(r, roleAccess).join() !== defaultAreasOf(r).join());
   const builtIn = ROLES.filter((r) => r !== "MEMBER" && r !== "STAFF");
   const customName = new Map(customRoles.map((r) => [r.id, r.name]));
   const holders = (id: string) => staff.filter((u) => u.customRoleIds.includes(id)).length;
@@ -35,27 +38,42 @@ export default async function UsersAdmin({ searchParams }: { searchParams: Promi
       {sp.unlinked && <Notice>Unlinked: {sp.unlinked}.</Notice>}
       {sp.reset2fa && <Notice>Two-factor reset for {sp.reset2fa}. They set it up again at their next sign-in.</Notice>}
       {sp.saved && <Notice>Role saved: {sp.saved}.</Notice>}
+      {sp.accessSaved && <Notice>{sp.accessSaved === "1" ? "Access saved." : "No changes to save."}</Notice>}
+      {sp.accessReset && <Notice>Every built-in role is back to its original access.</Notice>}
       {sp.roleDeleted && <Notice>Role deleted: {sp.roleDeleted}. Staff who had it lost that access.</Notice>}
-      <Card>
-        <CardHeader title="What each role can do" desc="Built-in roles and the roles you make below. Staff with several roles get everything their roles allow. Staff & roles, Site settings, two-factor resets, member passwords, deletions and CSV exports stay with the Administrator." />
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="border-b border-line text-start">
-              <th className="px-4 py-2 text-start font-semibold">Access</th>
-              {builtIn.map((r) => <th key={r} className="px-2 py-2 text-center text-xs font-semibold">{ROLE_LABELS[r].replace(/ \(.*\)$/, "")}</th>)}
-              {customRoles.map((r) => <th key={r.id} className="px-2 py-2 text-center text-xs font-semibold text-brand-700">{r.name}</th>)}
-            </tr></thead>
-            <tbody>
-              {AREAS.map((a) => (
-                <tr key={a.key} className="border-b border-line last:border-0">
-                  <td className="px-4 py-2">{a.label}</td>
-                  {builtIn.map((r) => <td key={r} className="px-2 py-2 text-center">{a.roles.includes(r as Role) ? <Check className="mx-auto size-4 text-emerald-600" aria-label="Yes" /> : <span className="text-sand-300" aria-label="No">–</span>}</td>)}
-                  {customRoles.map((r) => <td key={r.id} className="px-2 py-2 text-center">{accessFor([], r.areas).includes(a.key) ? <Check className="mx-auto size-4 text-emerald-600" aria-label="Yes" /> : <span className="text-sand-300" aria-label="No">–</span>}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <Card id="access" className="scroll-mt-24">
+        <CardHeader title="What each role can do" desc="Tick or untick to change what a built-in role can use, then press Save access. Staff with several roles get everything their roles allow. The Administrator always has everything; Staff & roles, Site settings, two-factor resets, member passwords, deletions and CSV exports stay with the Administrator only. Roles you make (in blue) are changed under Roles below." />
+        <form action={saveRoleAccess}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="border-b border-line text-start">
+                <th className="px-4 py-2 text-start font-semibold">Access</th>
+                <th className="px-2 py-2 text-center text-xs font-semibold">{ROLE_LABELS.ADMIN}<div className="font-normal text-muted">always all</div></th>
+                {EDITABLE_ROLES.map((r) => <th key={r} className="px-2 py-2 text-center text-xs font-semibold">{ROLE_LABELS[r].replace(/ \(.*\)$/, "")}{changedRoles.includes(r) && <div className="font-normal text-amber-700">changed</div>}</th>)}
+                {customRoles.map((r) => <th key={r.id} className="px-2 py-2 text-center text-xs font-semibold text-brand-700">{r.name}</th>)}
+              </tr></thead>
+              <tbody>
+                {AREAS.map((a) => (
+                  <tr key={a.key} className="border-b border-line last:border-0">
+                    <td className="px-4 py-2">{a.label}{a.desc && <span className="block text-xs text-muted">{a.desc}</span>}</td>
+                    <td className="px-2 py-2 text-center"><Check className="mx-auto size-4 text-emerald-600" aria-label="Yes" /></td>
+                    {EDITABLE_ROLES.map((r) => (
+                      <td key={r} className="px-2 py-2 text-center">
+                        <input type="checkbox" name={`role_${r}`} value={a.key} defaultChecked={areasOfRole(r, roleAccess).includes(a.key)} className="size-4 accent-brand-700" aria-label={`${ROLE_LABELS[r]}: ${a.label}`} />
+                      </td>
+                    ))}
+                    {customRoles.map((r) => <td key={r.id} className="px-2 py-2 text-center">{accessFor([], r.areas).includes(a.key) ? <Check className="mx-auto size-4 text-brand-600" aria-label="Yes" /> : <span className="text-sand-300" aria-label="No">–</span>}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 border-t border-line p-4">
+            <SubmitButton size="sm">Save access</SubmitButton>
+            {changedRoles.length > 0 && <SubmitButton size="sm" variant="ghost" formAction={resetRoleAccess} confirm="Put every built-in role back to its original access?"><RotateCcw className="size-4" /> Reset to original</SubmitButton>}
+            <span className="text-xs text-muted">Changes apply to everyone with that role at their next page load.</span>
+          </div>
+        </form>
       </Card>
       <Card id="roles" className="scroll-mt-24">
         <CardHeader title="Roles" desc="Make your own roles (e.g. Vice President, Membership Officer): name them and tick what they can use. Then give them to staff under More roles in the list below." />

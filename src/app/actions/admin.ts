@@ -15,7 +15,8 @@ import { SITE_PHOTOS, settingKey, type SitePhotoKey } from "@/lib/site-photos";
 import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
 import { unionNumberFor } from "@/lib/unions";
 import { sendEmail } from "@/lib/email";
-import { AREA_KEYS, isAdmin } from "@/lib/access";
+import { AREAS, AREA_KEYS, EDITABLE_ROLES, areasOfRole, defaultAreasOf, isAdmin } from "@/lib/access";
+import { ROLE_ACCESS_KEY, getRoleAccess } from "@/lib/staff-access";
 
 export type AState = { ok?: boolean; error?: string; message?: string; tempPassword?: string };
 
@@ -364,6 +365,36 @@ export async function saveStaffRole(fd: FormData) {
   await audit(admin.id, id ? "role_update" : "role_create", "StaffRole", r.id, `${name}: ${areas.join(", ") || "no access"}`);
   revalidatePath("/admin", "layout");
   redirect("/admin/users?saved=" + encodeURIComponent(name) + "#roles");
+}
+
+/** Change which areas each built-in role can use (the Administrator always keeps everything). */
+export async function saveRoleAccess(fd: FormData) {
+  const admin = await requireAdmin("/admin");
+  const before = await getRoleAccess();
+  const changes: Record<string, string[]> = {};
+  const log: string[] = [];
+  for (const r of EDITABLE_ROLES) {
+    const areas = AREAS.map((a) => a.key).filter((k) => fd.getAll(`role_${r}`).map(String).includes(k));
+    const orig = defaultAreasOf(r);
+    if (areas.join() !== orig.join()) changes[r] = areas;
+    const was = areasOfRole(r, before);
+    const added = areas.filter((k) => !was.includes(k)), removed = was.filter((k) => !areas.includes(k));
+    if (added.length || removed.length) log.push(`${ROLE_LABELS[r]}: ${[...added.map((k) => "+" + k), ...removed.map((k) => "−" + k)].join(" ")}`);
+  }
+  if (Object.keys(changes).length) await db.setting.upsert({ where: { key: ROLE_ACCESS_KEY }, update: { value: JSON.stringify(changes) }, create: { key: ROLE_ACCESS_KEY, value: JSON.stringify(changes) } });
+  else await db.setting.deleteMany({ where: { key: ROLE_ACCESS_KEY } });
+  if (log.length) await audit(admin.id, "role_access", "Setting", ROLE_ACCESS_KEY, log.join("; "));
+  revalidatePath("/", "layout");
+  redirect("/admin/users?accessSaved=" + (log.length ? "1" : "0") + "#access");
+}
+
+/** Put every built-in role back to its original access. */
+export async function resetRoleAccess() {
+  const admin = await requireAdmin("/admin");
+  await db.setting.deleteMany({ where: { key: ROLE_ACCESS_KEY } });
+  await audit(admin.id, "role_access", "Setting", ROLE_ACCESS_KEY, "reset to original");
+  revalidatePath("/", "layout");
+  redirect("/admin/users?accessReset=1#access");
 }
 
 /** Delete a role made by an admin; staff who had it simply lose that access. */
