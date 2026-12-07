@@ -155,18 +155,46 @@ export function BallotForm() {
   );
 }
 
-type Aff = { id?: string; name: string; nameDv: string | null; shortName: string; description: string | null; website: string | null; memberCount: number; workplace?: string | null; matchNames?: string | null; active?: boolean };
+type Aff = { id?: string; name: string; nameDv: string | null; shortName: string; description: string | null; website: string | null; memberCount: number; workplace?: string | null; matchNames?: string | null; active?: boolean; covers?: string; atolls?: string[] };
+const COVERS = [
+  { v: "ATOLLS", label: "Whole atolls", desc: "Every workplace in the atolls you tick." },
+  { v: "WORKPLACES", label: "Named workplaces", desc: "Only the hospitals/offices you list (e.g. in the Malé region)." },
+  { v: "DEFAULT", label: "Default union", desc: "Everyone whose workplace isn't covered by another union." },
+];
 export function AffiliateForm({ a }: { a?: Aff }) {
   const [state, action] = useActionState<AState, FormData>(saveAffiliate, {});
+  const [covers, setCovers] = useState(a?.covers ?? "WORKPLACES");
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-2">
       <div className="sm:col-span-2"><Result state={state} /></div>
       {a?.id && <input type="hidden" name="id" value={a.id} />}
       <Field label="Union name" required><Input name="name" defaultValue={a?.name} required placeholder="e.g. IGMH Staff Union" /></Field>
       <Field label="Short name" required><Input name="shortName" defaultValue={a?.shortName} required placeholder="e.g. IGMH-SU" /></Field>
-      <Field label="Workplaces (shown publicly)" hint="The hospitals/offices this union covers, separated by commas." className="sm:col-span-2"><Input name="workplace" defaultValue={a?.workplace ?? ""} placeholder="e.g. IGMH, Dharumavantha Hospital" /></Field>
-      <Field label="Other spellings & abbreviations (matching only — not shown)" hint="Extra names people might type on the membership form, separated by commas." className="sm:col-span-2"><Input name="matchNames" defaultValue={a?.matchNames ?? ""} placeholder="e.g. Indira Gandhi Memorial Hospital, Dharumavanthaa" /></Field>
-      <div className="flex items-end pb-2"><Checkbox name="active" defaultChecked={a?.active ?? true} label="Active (used to match new applicants)" /></div>
+      <fieldset className="sm:col-span-2">
+        <legend className="mb-1.5 text-sm font-medium">Covers</legend>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {COVERS.map((c) => (
+            <label key={c.v} className={`cursor-pointer rounded-xl border p-3 text-sm ${covers === c.v ? "border-brand-600 bg-brand-50" : "border-line hover:bg-sand-50"}`}>
+              <span className="flex items-center gap-2 font-semibold"><input type="radio" name="covers" value={c.v} checked={covers === c.v} onChange={() => setCovers(c.v)} className="accent-brand-700" /> {c.label}</span>
+              <span className="mt-1 block text-xs text-muted">{c.desc}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {covers === "ATOLLS" && (
+        <fieldset className="sm:col-span-2 rounded-xl border border-line p-3">
+          <legend className="px-1 text-sm font-medium">Atolls covered</legend>
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {ATOLLS.filter((x) => x !== "Malé City").map((x) => <label key={x} className="flex items-center gap-2 text-sm"><input type="checkbox" name="atolls" value={x} defaultChecked={a?.atolls?.includes(x)} className="accent-brand-700" /> {x}</label>)}
+          </div>
+          <p className="mt-2 text-xs text-muted">The Malé region is covered by named workplaces, so it isn&apos;t listed here.</p>
+        </fieldset>
+      )}
+      {covers !== "DEFAULT" && <>
+        <Field label={covers === "ATOLLS" ? "Workplaces (shown publicly, optional)" : "Workplaces (shown publicly)"} hint={covers === "ATOLLS" ? "Hospitals in these atolls to list on the About page, separated by commas." : "The hospitals/offices this union covers, separated by commas."} className="sm:col-span-2"><Input name="workplace" defaultValue={a?.workplace ?? ""} required={covers === "WORKPLACES"} placeholder="e.g. IGMH, Dharumavantha Hospital" /></Field>
+        <Field label="Other spellings & abbreviations (matching only — not shown)" hint="Extra names people might type on the membership form, separated by commas." className="sm:col-span-2"><Input name="matchNames" defaultValue={a?.matchNames ?? ""} placeholder="e.g. Indira Gandhi Memorial Hospital, Dharumavanthaa" /></Field>
+      </>}
+      <div className="flex items-end pb-2"><Checkbox name="active" defaultChecked={a?.active ?? true} label="Active (used to place new applicants)" /></div>
       <Field label="Name (ދިވެހި)"><Input name="nameDv" defaultValue={a?.nameDv ?? ""} dir="rtl" className="dv-text" /></Field>
       <Field label="Members"><Input name="memberCount" type="number" defaultValue={a?.memberCount ?? 0} /></Field>
       <Field label="Description" className="sm:col-span-2"><Input name="description" defaultValue={a?.description ?? ""} /></Field>

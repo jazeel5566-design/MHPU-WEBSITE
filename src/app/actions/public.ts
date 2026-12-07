@@ -16,7 +16,8 @@ import { REACTION_KINDS, VISITOR_COOKIE, takesReactions, reactionsFor, visitorId
 /** Hidden field real people never see; bots that fill it get a fake success. */
 const isBot = (fd: FormData) => str(fd, "company_website") !== "";
 import { saveIdDocument, saveDuesSlip, saveSignature } from "@/lib/storage";
-import { matchWorkplaceUnion } from "@/lib/workplace";
+import { pickUnion } from "@/lib/workplace";
+import { ATOLLS } from "@/lib/constants";
 
 export type FormState = { ok?: boolean; error?: string; message?: string };
 
@@ -64,7 +65,7 @@ const joinSchema = z.object({
   employer: z.string().trim().min(2, "Enter your hospital or company"),
   profession: z.string().optional(),
   professionOther: z.string().trim().max(80, "Keep your profession under 80 characters").optional(),
-  atoll: z.string().optional(),
+  atoll: z.string().refine((a) => (ATOLLS as readonly string[]).includes(a), "Choose the atoll / city of your workplace"),
   island: z.string().trim().optional(),
   category: z.string().optional(),
   affiliateId: z.string().optional(),
@@ -98,12 +99,10 @@ export async function applyToJoin(_: FormState, fd: FormData): Promise<FormState
     if (!professionOther) return { error: "Please tell us your profession in the box under \"Other\"." };
     data.profession = `Other: ${professionOther}`;
   }
-  // Every member comes through a workplace union: required whenever unions are listed on the form.
-  const unionCount = await db.affiliate.count({ where: { active: true } });
-  // The workplace union is picked automatically from the hospital/company entered.
-  // If that workplace has no union, the applicant joins MHPU directly.
-  const unions = unionCount ? await db.affiliate.findMany({ where: { active: true }, select: { id: true, name: true, workplace: true, matchNames: true } }) : [];
-  data.affiliateId = matchWorkplaceUnion(data.employer, unions)?.id;
+  // The workplace union is picked automatically: a union naming their workplace, else the union
+  // for their workplace's atoll, else the default union (src/lib/workplace.ts pickUnion).
+  const unions = await db.affiliate.findMany({ where: { active: true }, select: { id: true, name: true, workplace: true, matchNames: true, covers: true, atolls: true } });
+  data.affiliateId = pickUnion(data.employer, data.atoll, unions)?.union.id;
   const existing = await db.application.findFirst({ where: { OR: [{ email: data.email }, { idNumber: data.idNumber }], status: "PENDING" } });
   if (existing) return { error: `We already have a pending application for these details (reference ${existing.reference}). We'll be in touch soon.` };
   const member = await db.member.findFirst({ where: { OR: [{ email: data.email }, { idNumber: data.idNumber }] } });

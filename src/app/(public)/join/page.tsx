@@ -13,7 +13,7 @@ export const metadata = { title: "Join MHPU" };
 export default async function JoinPage() {
   const T = await getT();
   const photos = await getSitePhotos();
-  const [s, unions] = await Promise.all([getSettings(), db.affiliate.findMany({ where: { active: true }, select: { id: true, name: true, workplace: true, matchNames: true }, orderBy: { name: "asc" } })]);
+  const [s, unions] = await Promise.all([getSettings(), db.affiliate.findMany({ where: { active: true }, select: { id: true, name: true, workplace: true, matchNames: true, covers: true, atolls: true }, orderBy: { name: "asc" } })]);
   // Joining fee by bank transfer (only once the union's account is entered in Site settings).
   const fee = joiningFee(s);
   const payment = s.bankAccountNumber.trim() && fee.total > 0
