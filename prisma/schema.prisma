@@ -57,6 +57,8 @@ model Affiliate {
   website     String?
   workplace   String? // workplaces shown publicly, comma-separated, e.g. "IGMH, Dharumavantha Hospital"
   matchNames  String? // other spellings/abbreviations used only for matching applicants (not shown)
+  covers      String   @default("WORKPLACES") // WORKPLACES (named workplaces) | ATOLLS (whole atolls) | DEFAULT (everyone not covered by another union)
+  atolls      String[] @default([]) // atolls covered when covers = ATOLLS
   active      Boolean  @default(true) // listed on the membership form
   nextMemberNo Int     @default(1) // next union membership number to hand out (shortName-0001, …); never reused
   createdAt   DateTime @default(now())

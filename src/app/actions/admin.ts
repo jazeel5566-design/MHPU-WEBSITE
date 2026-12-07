@@ -9,12 +9,13 @@ import { requireAccess, requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str, optStr } from "@/lib/utils";
 import { DEFAULT_SETTINGS, getSettings } from "@/lib/settings";
-import { ROLES, ROLE_LABELS, STAFF_ROLES } from "@/lib/constants";
+import { ATOLLS, ROLES, ROLE_LABELS, STAFF_ROLES } from "@/lib/constants";
 import { removeApplicationFiles, saveImage } from "@/lib/storage";
 import { SITE_PHOTOS, settingKey, type SitePhotoKey } from "@/lib/site-photos";
 import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
 import { unionNumberFor } from "@/lib/unions";
 import { sendEmail } from "@/lib/email";
+import { aliasesOf, workplaceKey } from "@/lib/workplace";
 import { AREAS, AREA_KEYS, EDITABLE_ROLES, areasOfRole, defaultAreasOf, isAdmin } from "@/lib/access";
 import { ROLE_ACCESS_KEY, getRoleAccess } from "@/lib/staff-access";
 import { fromLocalInput } from "@/lib/dates";
@@ -38,7 +39,7 @@ async function nextMembershipNo() {
 // ─── Applications ───────────────────────────────────────────────────
 
 /** "Your membership is approved" email with the sign-in details (the password must be changed at first sign-in). */
-async function sendApprovalEmail(app: { fullName: string; email: string; reference: string; paymentSlipFile: string | null }, membershipNo: string, pw: string, paid: { duesPaidUntil: Date | null; months: number }, duesStart: Date | null) {
+async function sendApprovalEmail(app: { fullName: string; email: string; reference: string; paymentSlipFile: string | null }, membershipNo: string, pw: string, paid: { duesPaidUntil: Date | null; months: number; union: { name: string; no: string | null } | null }, duesStart: Date | null) {
   const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const s = await getSettings();
   const dues = Number(s.monthlyDues) || 100;
@@ -53,6 +54,7 @@ async function sendApprovalEmail(app: { fullName: string; email: string; referen
       `Dear ${app.fullName},`,
       `Welcome to the Maldives Health Professionals Union. Your membership application (${app.reference}) has been approved.`,
       `Membership number: **${membershipNo}**`,
+      ...(paid.union ? [`Workplace union: you have been placed in the **${paid.union.name}**${paid.union.no ? ` (union number ${paid.union.no})` : ""}, the workplace union for your workplace. If this isn't right, reply to this email and we'll correct it.`] : []),
       `Sign in to the member portal at https://mhpu.org/login\nUsername: **${membershipNo}** (or this email address)\nTemporary password: **${pw}**`,
       `After signing in you'll be asked to choose your own password. Please keep it private.`,
       duesLine,
@@ -81,12 +83,13 @@ export async function approveApplication(_: AState, fd: FormData): Promise<AStat
     const months = app.paymentSlipFile ? app.paymentMonths : 0;
     let duesPaidUntil: Date | null = null;
     if (months > 0) { duesPaidUntil = duesBase(null, collection.start); duesPaidUntil.setMonth(duesPaidUntil.getMonth() + months); }
+    const union = await unionNumberFor(tx, affiliateId ?? null);
     const member = await tx.member.create({
       data: {
         membershipNo, fullName: app.fullName, idNumber: app.idNumber, nationality, address: app.address, phone: app.phone, email: app.email,
         profession, role: app.jobTitle, employer: app.employer, atoll: app.atoll ?? "Not specified", island: app.island,
         userId: user.id, status: "ACTIVE", duesPaidUntil, // approved applicants are active straight away
-        ...(await unionNumberFor(tx, affiliateId ?? null)),
+        ...union,
       },
     });
     if (app.paymentSlipFile) {
@@ -95,7 +98,8 @@ export async function approveApplication(_: AState, fd: FormData): Promise<AStat
       if (months > 0 && app.paymentDues) await tx.payment.create({ data: { memberId: member.id, amount: app.paymentDues, period: `${months} month${months > 1 ? "s" : ""}`, method: "BANK_TRANSFER", reference: ref, paidAt: app.createdAt } });
     }
     await tx.application.update({ where: { id: app.id }, data: { status: "APPROVED", reviewedAt: new Date(), receivedBy: admin.name, memberId: member.id, reviewNote: optStr(fd, "note") } });
-    return { duesPaidUntil, months };
+    const u = union.affiliateId ? await tx.affiliate.findUnique({ where: { id: union.affiliateId }, select: { name: true } }) : null;
+    return { duesPaidUntil, months, union: u ? { name: u.name, no: union.unionMemberNo } : null };
   });
   await audit(admin.id, "application_approve", "Application", app.id, `${app.fullName} → ${membershipNo}`);
   const mail = await sendApprovalEmail(app, membershipNo, pw, paid, collection.start);
@@ -291,7 +295,27 @@ export async function saveAffiliate(_: AState, fd: FormData): Promise<AState> {
   const name = str(fd, "name");
   const shortName = str(fd, "shortName");
   if (!name || !shortName) return { error: "Name and short name are required." };
-  const data = { name, shortName, nameDv: optStr(fd, "nameDv"), description: optStr(fd, "description"), website: optStr(fd, "website"), workplace: optStr(fd, "workplace"), matchNames: optStr(fd, "matchNames"), active: fd.get("active") === "on", memberCount: Number(str(fd, "memberCount")) || 0 };
+  const covers = ["WORKPLACES", "ATOLLS", "DEFAULT"].includes(str(fd, "covers")) ? str(fd, "covers") : "WORKPLACES";
+  const atolls = covers === "ATOLLS" ? fd.getAll("atolls").map(String).filter((a) => (ATOLLS as readonly string[]).includes(a)) : [];
+  const active = fd.get("active") === "on";
+  const data = {
+    name, shortName, nameDv: optStr(fd, "nameDv"), description: optStr(fd, "description"), website: optStr(fd, "website"),
+    workplace: covers === "DEFAULT" ? null : optStr(fd, "workplace"), matchNames: covers === "DEFAULT" ? null : optStr(fd, "matchNames"),
+    covers, atolls, active, memberCount: Number(str(fd, "memberCount")) || 0,
+  };
+  if (covers === "ATOLLS" && !atolls.length) return { error: "Tick at least one atoll this union covers." };
+  if (covers === "WORKPLACES" && !data.workplace) return { error: "Enter the workplaces this union covers." };
+  // Two active unions can't claim the same thing, or applicants couldn't be placed reliably.
+  if (active) {
+    const others = await db.affiliate.findMany({ where: { active: true, ...(id ? { id: { not: id } } : {}) } });
+    if (covers === "DEFAULT") { const d = others.find((o) => o.covers === "DEFAULT"); if (d) return { error: `${d.name} is already the default union. Change that union first: only one union can be the default.` }; }
+    for (const o of others) {
+      const atollClash = o.covers === "ATOLLS" ? atolls.filter((a) => o.atolls.includes(a)) : [];
+      if (atollClash.length) return { error: `${atollClash.join(", ")} ${atollClash.length > 1 ? "are" : "is"} already covered by ${o.name}.` };
+      const mine = new Set(aliasesOf(data).map(workplaceKey)), clash = aliasesOf(o).find((w) => mine.has(workplaceKey(w)));
+      if (clash) return { error: `“${clash}” is already a workplace of ${o.name}.` };
+    }
+  }
   const a = id ? await db.affiliate.update({ where: { id }, data }) : await db.affiliate.create({ data });
   await audit(admin.id, id ? "affiliate_update" : "affiliate_create", "Affiliate", a.id, name);
   revalidatePath("/", "layout");

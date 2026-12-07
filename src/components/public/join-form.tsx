@@ -8,7 +8,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { SignaturePad } from "./signature-pad";
 import { cn } from "@/lib/utils";
 import { shrinkImage } from "@/lib/shrink-image";
-import { matchWorkplaceUnion, workplacesOf } from "@/lib/workplace";
+import { pickUnion, workplacesOf } from "@/lib/workplace";
 import { useT } from "@/components/lang-provider";
 import { JoinPaymentStep, type JoinPayment } from "./join-payment";
 
@@ -29,7 +29,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function JoinForm({ professions = PROFESSIONS, dues, registration, unions, payment }: { professions?: string[]; dues: number; registration: number; unions: { id: string; name: string; workplace: string | null; matchNames: string | null }[]; payment?: JoinPayment | null }) {
+export function JoinForm({ professions = PROFESSIONS, dues, registration, unions, payment }: { professions?: string[]; dues: number; registration: number; unions: { id: string; name: string; workplace: string | null; matchNames: string | null; covers: string; atolls: string[] }[]; payment?: JoinPayment | null }) {
   const T = useT();
   const [state, action] = useActionState<FormState, FormData>(applyToJoin, {});
   const [cat, setCat] = useState("");
@@ -39,12 +39,13 @@ export function JoinForm({ professions = PROFESSIONS, dues, registration, unions
   const [signed, setSigned] = useState(false);
   const [slipBytes, setSlipBytes] = useState(0);
   const [employer, setEmployer] = useState("");
+  const [atoll, setAtoll] = useState("");
   const [profession, setProfession] = useState("");
   // With a joining fee, the form has two screens: the application, then the payment.
   const [page, setPage] = useState<1 | 2>(1);
   const formRef = useRef<HTMLFormElement>(null);
   const page1Ref = useRef<HTMLDivElement>(null);
-  const matched = matchWorkplaceUnion(employer, unions);
+  const matched = pickUnion(employer, atoll, unions);
   const today = new Date().toISOString().slice(0, 10);
 
   if (state.ok) {
@@ -143,17 +144,17 @@ export function JoinForm({ professions = PROFESSIONS, dues, registration, unions
             <Input name="employer" required placeholder={T("e.g. IGMH")} list="mhpu-workplaces" autoComplete="organization" value={employer} onChange={(e) => setEmployer(e.target.value)} />
             <datalist id="mhpu-workplaces">{unions.flatMap((u) => workplacesOf(u)).map((w) => <option key={w} value={w} />)}</datalist>
           </Field>
-          {employer.trim().length >= 2 && unions.length > 0 && (
+          <Field label={T("Profession")}><Select name="profession" value={profession} onChange={(e) => setProfession(e.target.value)}><option value="">{T("Choose…")}</option>{professions.map((p) => <option key={p} value={p}>{T(p)}</option>)}</Select></Field>
+          {profession === "Other" && <Field label={T("Your profession")} hint={T("Tell us what you do, e.g. hospital attendant")}><Input name="professionOther" required maxLength={80} autoFocus /></Field>}
+          <Field label={T("Atoll / city of workplace")} required><Select name="atoll" required value={atoll} onChange={(e) => setAtoll(e.target.value)}><option value="">{T("Choose…")}</option>{ATOLLS.map((a) => <option key={a} value={a}>{T(a)}</option>)}</Select></Field>
+          <Field label={T("Island")}><Input name="island" /></Field>
+          {employer.trim().length >= 2 && unions.length > 0 && (matched?.why === "workplace" || atoll) && (
             <div className="sm:col-span-2" aria-live="polite">
               {matched
-                ? <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900"><CheckCircle2 className="size-4 shrink-0" /> {T("Your workplace union:")} <strong>{matched.name}</strong>{T(". You'll be placed in it automatically.")}</p>
+                ? <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900"><CheckCircle2 className="size-4 shrink-0" /> <span>{T("Your workplace union:")} <strong>{matched.union.name}</strong>{T(". You'll be placed in it automatically.")}</span></p>
                 : <p className="rounded-xl bg-sand-50 px-3 py-2.5 text-sm text-muted">{T("No workplace union is registered for this workplace yet — no problem, you'll join MHPU directly.")}</p>}
             </div>
           )}
-          <Field label={T("Profession")}><Select name="profession" value={profession} onChange={(e) => setProfession(e.target.value)}><option value="">{T("Choose…")}</option>{professions.map((p) => <option key={p} value={p}>{T(p)}</option>)}</Select></Field>
-          {profession === "Other" && <Field label={T("Your profession")} hint={T("Tell us what you do, e.g. hospital attendant")}><Input name="professionOther" required maxLength={80} autoFocus /></Field>}
-          <Field label={T("Atoll / city of workplace")}><Select name="atoll" defaultValue=""><option value="">{T("Choose…")}</option>{ATOLLS.map((a) => <option key={a} value={a}>{T(a)}</option>)}</Select></Field>
-          <Field label={T("Island")}><Input name="island" /></Field>
           <Field label={T("Referred by a colleague?")} hint={T("Their name or membership number (optional)")}><Input name="referredBy" /></Field>
         </div>
       </Step>
