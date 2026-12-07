@@ -1,39 +1,67 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireActiveMember } from "@/lib/auth";
 import { toggleRsvp } from "@/app/actions/member";
 import { EventCard } from "@/components/public/cards";
 import { PageHeader, EmptyState } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { meetingState, meetingWindow } from "@/lib/meetings";
-import { Video } from "lucide-react";
+import { endedLabel, meetingState, meetingWindow } from "@/lib/meetings";
+import { CheckCircle2, Clock, NotebookText, Video } from "lucide-react";
 import { eventsVisibleTo } from "@/lib/event-invites";
 import { Notice } from "@/components/ui";
 
 export const metadata = { title: "Events" };
 
-export default async function MemberEvents({ searchParams }: { searchParams: Promise<{ meeting?: string }> }) {
+/** Past meetings stay listed for a year (with their minutes). */
+const PAST_DAYS = 365;
+
+export default async function MemberEvents({ searchParams }: { searchParams: Promise<{ meeting?: string; tab?: string }> }) {
   const { member } = await requireActiveMember();
   const sp = await searchParams;
-  const events = await db.event.findMany({
-    where: { published: true, startsAt: { gte: new Date(Date.now() - 864e5) }, ...(await eventsVisibleTo(member)) },
-    include: { _count: { select: { rsvps: true } }, rsvps: { where: { memberId: member.id }, select: { id: true } } },
-    orderBy: { startsAt: "asc" },
+  const past = sp.tab === "past";
+  const now = new Date();
+  const visible = await eventsVisibleTo(member);
+  const all = await db.event.findMany({
+    where: { published: true, startsAt: past ? { gte: new Date(now.getTime() - PAST_DAYS * 864e5), lte: now } : { gte: new Date(now.getTime() - 864e5) }, ...visible },
+    include: { _count: { select: { rsvps: true } }, rsvps: { where: { memberId: member.id }, select: { id: true } }, attendances: { where: { memberId: member.id }, select: { id: true } } },
+    orderBy: { startsAt: past ? "desc" : "asc" },
   });
+  // Upcoming = not over yet; Past = over (ended, or its join window closed).
+  const events = all.filter((e) => (endedLabel(e, now) ? past : !past));
+  const tab = (on: boolean) => `rounded-full px-4 py-1.5 text-sm font-semibold ${on ? "bg-brand-700 text-white" : "text-ink hover:bg-sand-100"}`;
   return (
     <div>
-      <PageHeader title="Events & CPD" desc="RSVP to branch meetings, training and CPD. Online meetings can be joined from here." />
+      <PageHeader title="Events & CPD" desc="RSVP to branch meetings, training and CPD. Online meetings can be joined from here. Minutes of past meetings are under Past meetings." />
+      <div className="mb-5 inline-flex gap-1 rounded-full border border-line bg-white p-1">
+        <Link href="/members/events" className={tab(!past)}>Upcoming</Link>
+        <Link href="/members/events?tab=past" className={tab(past)}>Past meetings &amp; minutes</Link>
+      </div>
       {sp.meeting === "closed" && <div className="mb-4"><Notice tone="amber">That meeting isn&apos;t open to join right now. Joining opens 15 minutes before the start.</Notice></div>}
-      {events.length === 0 ? <EmptyState title="No upcoming events" /> : (
+      {events.length === 0 ? <EmptyState title={past ? "No past meetings yet" : "No upcoming events"} /> : (
         <div className="space-y-3">
           {events.map((e) => {
+            if (past) {
+              return (
+                <EventCard key={e.id} e={e} action={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1.5 text-xs font-semibold text-muted"><Clock className="size-3.5" /> {endedLabel(e, now)}</span>
+                    {e.attendances.length > 0 && <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="size-3.5" /> You joined</span>}
+                    {e.minutesPublishedAt
+                      ? <Link href={`/members/events/${e.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-700 px-3 text-sm font-semibold text-white hover:bg-brand-800"><NotebookText className="size-4" /> Read minutes</Link>
+                      : <span className="text-xs text-muted">Minutes not published yet</span>}
+                  </div>
+                } />
+              );
+            }
             const going = e.rsvps.length > 0;
             const full = !!e.capacity && e._count.rsvps >= e.capacity && !going;
+            const state = meetingState(e, now);
             return (
               <EventCard key={e.id} e={e} rsvpCount={e._count.rsvps} action={
                 <div className="flex flex-wrap items-center gap-2">
-                {e.meetingUrl && (meetingState(e) === "LIVE"
+                {e.meetingUrl && (state === "LIVE"
                   ? <a href={`/api/meetings/${e.id}/join`} target="_blank" rel="noopener" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700"><Video className="size-4" /> Join meeting now</a>
-                  : meetingState(e) === "SOON"
+                  : state === "SOON"
                     ? <span className="inline-flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1.5 text-xs font-semibold text-muted"><Video className="size-3.5" /> Online · join opens {meetingWindow(e).opens.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
                     : null)}
                 <form action={toggleRsvp}>

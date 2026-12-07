@@ -17,6 +17,7 @@ import { unionNumberFor } from "@/lib/unions";
 import { sendEmail } from "@/lib/email";
 import { AREAS, AREA_KEYS, EDITABLE_ROLES, areasOfRole, defaultAreasOf, isAdmin } from "@/lib/access";
 import { ROLE_ACCESS_KEY, getRoleAccess } from "@/lib/staff-access";
+import { fromLocalInput } from "@/lib/dates";
 
 export type AState = { ok?: boolean; error?: string; message?: string; tempPassword?: string };
 
@@ -260,8 +261,8 @@ export async function createBallot(_: AState, fd: FormData): Promise<AState> {
   const title = str(fd, "title");
   const question = str(fd, "question");
   const options = str(fd, "options").split("\n").map((s) => s.trim()).filter(Boolean);
-  const opensAt = new Date(str(fd, "opensAt"));
-  const closesAt = new Date(str(fd, "closesAt"));
+  const opensAt = fromLocalInput(str(fd, "opensAt")) ?? new Date(NaN);
+  const closesAt = fromLocalInput(str(fd, "closesAt")) ?? new Date(NaN);
   if (!title || !question) return { error: "Add a title and question." };
   if (options.length < 2) return { error: "Add at least two options (one per line)." };
   if (isNaN(+opensAt) || isNaN(+closesAt) || closesAt <= opensAt) return { error: "Closing time must be after opening time." };
@@ -381,7 +382,9 @@ export async function saveRoleAccess(fd: FormData) {
     const added = areas.filter((k) => !was.includes(k)), removed = was.filter((k) => !areas.includes(k));
     if (added.length || removed.length) log.push(`${ROLE_LABELS[r]}: ${[...added.map((k) => "+" + k), ...removed.map((k) => "−" + k)].join(" ")}`);
   }
-  if (Object.keys(changes).length) await db.setting.upsert({ where: { key: ROLE_ACCESS_KEY }, update: { value: JSON.stringify(changes) }, create: { key: ROLE_ACCESS_KEY, value: JSON.stringify(changes) } });
+  // _known: the areas that existed when this was saved (areas added later are given to roles as shipped)
+  const value = JSON.stringify({ ...changes, _known: AREAS.map((a) => a.key) });
+  if (Object.keys(changes).length) await db.setting.upsert({ where: { key: ROLE_ACCESS_KEY }, update: { value }, create: { key: ROLE_ACCESS_KEY, value } });
   else await db.setting.deleteMany({ where: { key: ROLE_ACCESS_KEY } });
   if (log.length) await audit(admin.id, "role_access", "Setting", ROLE_ACCESS_KEY, log.join("; "));
   revalidatePath("/", "layout");

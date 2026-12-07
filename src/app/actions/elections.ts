@@ -9,6 +9,7 @@ import { str, optStr } from "@/lib/utils";
 import { phaseOf, ineligibleReason } from "@/lib/elections";
 import { seal } from "@/lib/security";
 import { flushBallots } from "@/lib/ballots";
+import { fromLocalInput } from "@/lib/dates";
 
 export type EState = { ok?: boolean; error?: string; message?: string };
 
@@ -23,8 +24,8 @@ export async function saveElection(_: EState, fd: FormData): Promise<EState> {
   const admin = await requireAccess("elections", "/admin");
   const id = optStr(fd, "id");
   const title = str(fd, "title");
-  const opensAt = new Date(str(fd, "opensAt"));
-  const closesAt = new Date(str(fd, "closesAt"));
+  const opensAt = fromLocalInput(str(fd, "opensAt")) ?? new Date(NaN);
+  const closesAt = fromLocalInput(str(fd, "closesAt")) ?? new Date(NaN);
   if (title.length < 3) return { error: "Give the election a title, e.g. “IGMH Staff Union ExCom election 2027”." };
   if (isNaN(+opensAt) || isNaN(+closesAt) || closesAt <= opensAt) return { error: "Voting must close after it opens." };
   const affiliateId = optStr(fd, "affiliateId");

@@ -8,14 +8,9 @@ import { PostEditor } from "@/components/editorial/post-editor";
 import { columnChoices } from "@/lib/columns";
 import { SubmitButton } from "@/components/submit-button";
 import { can } from "@/lib/access";
+import { toLocalInput } from "@/lib/dates";
 
 const SAVED: Record<string, string> = { draft: "Draft created.", submit: "Created and sent for review.", publish: "Published!", schedule: "Scheduled." };
-
-function toLocalInput(d: Date | null) {
-  if (!d) return null;
-  const off = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - off).toISOString().slice(0, 16);
-}
 
 export default async function EditPost({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);

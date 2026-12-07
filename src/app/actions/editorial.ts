@@ -13,6 +13,7 @@ import { COLUMN_CATEGORY, COLUMN_PREFIX, EDITORIAL_BYLINE, POST_CATEGORIES } fro
 import { can } from "@/lib/access";
 import { emailEventInvitation, isGroupToken } from "@/lib/event-invites";
 import { staffIdsWithAccess } from "@/lib/staff-access";
+import { fromLocalInput } from "@/lib/dates";
 
 export type EState = { ok?: boolean; error?: string; message?: string };
 
@@ -107,7 +108,7 @@ export async function savePost(_: EState, fd: FormData): Promise<EState> {
   }
 
   const publishAtRaw = str(fd, "publishAt");
-  const publishAt = publishAtRaw ? new Date(publishAtRaw) : null;
+  const publishAt = fromLocalInput(publishAtRaw);
   if (intent === "schedule" && (!publishAt || publishAt <= new Date())) return { error: "Choose a future date and time to schedule." };
 
   let status = existing?.status ?? "DRAFT";
@@ -260,12 +261,12 @@ export async function saveEvent(_: EState, fd: FormData): Promise<EState> {
   const title = str(fd, "title");
   const startsAt = str(fd, "startsAt");
   if (title.length < 3) return { error: "Add an event title." };
-  if (!startsAt) return { error: "Choose a start date and time." };
+  if (!fromLocalInput(startsAt)) return { error: "Choose a start date and time." };
   const endsAt = str(fd, "endsAt");
   const data = {
     title, titleDv: optStr(fd, "titleDv"),
     description: str(fd, "description"),
-    startsAt: new Date(startsAt), endsAt: endsAt ? new Date(endsAt) : null,
+    startsAt: fromLocalInput(startsAt) ?? new Date(NaN), endsAt: fromLocalInput(endsAt),
     location: str(fd, "location") || "TBC",
     isOnline: fd.get("isOnline") === "on",
     type: str(fd, "type") || "MEETING",
