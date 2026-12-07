@@ -45,7 +45,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHero kicker={T("Newsroom")} title={T("News, statements & press releases")} desc={T("The latest from MHPU on pay, staffing and conditions across the Maldives' health sector.")} image={photos.news} />
+      <PageHero kicker={T("Newsroom")} title={T("News, Statements & Articles")} desc={T("The latest news, official statements, press releases and feature articles from the Maldives Health Professionals Union")} image={photos.news} />
       <div className="mx-auto max-w-7xl px-4 py-10">
         <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2">

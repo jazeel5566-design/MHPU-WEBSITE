@@ -19,12 +19,9 @@ const dict = {
   login: { en: "Member login", dv: "ލޮގިން" },
   contact: { en: "Contact", dv: "ގުޅުއްވާ" },
   hotline: { en: "Help line", dv: "އެހީތެރިކަމުގެ ނަންބަރު" },
-  heroKicker: { en: "Trade union federation for health workers", dv: "ސިއްޙީ ދާއިރާގެ މުވައްޒަފުންގެ ޔޫނިއަން" },
-  heroTitle: { en: "Safe staffing. Fair pay. A voice at every island.", dv: "ރައްކާތެރި މާހައުލެއް. އިންސާފުވެރި މުސާރައެއް. ކޮންމެ ރަށެއްގައި އަޑެއް." },
-  heroBody: {
-    en: "MHPU brings nurses, doctors, allied-health and support staff together to win better working conditions across the Maldives' health system.",
-    dv: "ދިވެހިރާއްޖޭގެ ސިއްޙީ ނިޒާމުގައި މަސައްކަތްކުރާ ނަރުހުން، ޑޮކްޓަރުން އަދި އެހެނިހެން މުވައްޒަފުން އެއްކޮށް، މަސައްކަތުގެ މާހައުލު ރަނގަޅުކުރުމަށް މަސައްކަތްކުރަމުއެވެ.",
-  },
+  heroKicker: { en: "Trade union federation for healthcare workers", dv: "Trade union federation for healthcare workers" }, // Dhivehi to come
+  heroTitle: { en: "Decent Work, Quality Care", dv: "Decent Work, Quality Care" }, // Dhivehi to come
+  heroBody: { en: "The Maldives Health Professionals Union (MHPU) is the national trade union federation representing and advocating for the rights, welfare and professional interests of healthcare workers across the Maldives, from professional to support cadres, and including both Maldivian and expatriate workers.", dv: "The Maldives Health Professionals Union (MHPU) is the national trade union federation representing and advocating for the rights, welfare and professional interests of healthcare workers across the Maldives, from professional to support cadres, and including both Maldivian and expatriate workers." }, // Dhivehi to come
   howHelp: { en: "How can we help you today?", dv: "މިއަދު އަޅުގަނޑުމެން އެހީތެރިވެދެވޭނީ ކިހިނެއް؟" },
   latestNews: { en: "Latest news", dv: "އެންމެ ފަހުގެ ޚަބަރު" },
   viewAll: { en: "View all", dv: "ހުރިހާ ދެއްކުން" },
@@ -35,10 +32,7 @@ const dict = {
   newsletter: { en: "Get union updates", dv: "ޔޫނިއަންގެ ޚަބަރު ލިބިވަޑައިގަތުމަށް" },
   subscribe: { en: "Subscribe", dv: "ސަބްސްކްރައިބް" },
   readMore: { en: "Read more", dv: "އިތުރަށް ކިޔުއްވާ" },
-  footerAbout: {
-    en: "The Maldives Health Professionals Union is the national trade union federation for workers across public and private healthcare.",
-    dv: "މޯލްޑިވްސް ހެލްތް ޕްރޮފެޝަނަލްސް ޔޫނިއަނަކީ ދިވެހިރާއްޖޭގެ ސަރުކާރާއި ޕްރައިވެޓް ސިއްޙީ ދާއިރާގެ މުވައްޒަފުންގެ ޤައުމީ ޔޫނިއަނެވެ.",
-  },
+  footerAbout: { en: "The Maldives Health Professionals Union (MHPU) is the national trade union federation representing healthcare workers across the Maldives.", dv: "The Maldives Health Professionals Union (MHPU) is the national trade union federation representing healthcare workers across the Maldives." }, // Dhivehi to come
 } as const;
 
 export type DictKey = keyof typeof dict;

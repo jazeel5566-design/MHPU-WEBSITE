@@ -67,8 +67,8 @@ export default async function HomePage() {
             <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/15 backdrop-blur">
               <span className="size-1.5 rounded-full bg-coral-400" /> {t(lang, "heroKicker")}
             </div>
-            <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl">{t(lang, "heroTitle")}</h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-brand-100">{t(lang, "heroBody")}</p>
+            <h1 dir="auto" className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl">{t(lang, "heroTitle")}</h1>
+            <p dir="auto" className="mt-5 max-w-xl text-lg leading-relaxed text-brand-100">{t(lang, "heroBody")}</p>
             {f.on("home.heroButtons") && (f.path("/join") || f.path("/get-help")) && <div className="mt-8 flex flex-wrap gap-3">
               {f.path("/join") && <ButtonLink href="/join" variant="coral" size="lg">{t(lang, "join")} <ArrowRight className="size-4 rtl:rotate-180" /></ButtonLink>}
               {f.path("/get-help") && <ButtonLink href="/get-help" size="lg" className="bg-white text-brand-900 hover:bg-brand-50">{t(lang, "getHelp")}</ButtonLink>}
@@ -160,8 +160,8 @@ export default async function HomePage() {
           <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr]">
             <div>
               <div className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-coral-400">{T("Who we represent")}</div>
-              <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{T("Every health worker. Every island.")}</h2>
-              <p className="mt-4 text-brand-100">{T("From IGMH in Malé to a two-person health post in the far north, MHPU members bargain together — Maldivian and expatriate, clinical and support staff alike.")}</p>
+              <h2 dir="auto" className="text-3xl font-extrabold tracking-tight sm:text-4xl">{T("Every healthcare worker. Every island.")}</h2>
+              <p dir="auto" className="mt-4 text-brand-100">{T("From major hospitals to the smallest island health posts, from the far north to the far south, across public and private healthcare, MHPU brings together Maldivian and expatriate healthcare workers — clinical and support staff alike.")}</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 {f.path("/about") && <ButtonLink href={affiliateCount > 0 && f.on("about.unions") ? "/about#affiliates" : "/about"} className="bg-white text-brand-900 hover:bg-brand-50"><Users className="size-4" /> {T(affiliateCount > 0 && f.on("about.unions") ? "Our workplace unions" : "About MHPU")}</ButtonLink>}
                 {reps > 0 && f.path("/contact") && <ButtonLink href="/contact#reps" variant="ghost" className="text-white hover:bg-white/10"><MapPinned className="size-4" /> {T("Find your rep")}</ButtonLink>}
