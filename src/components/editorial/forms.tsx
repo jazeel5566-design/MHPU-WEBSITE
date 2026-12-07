@@ -79,7 +79,6 @@ export function EventForm({ e, savedMsg, options }: { e: Ev; savedMsg?: string; 
           <Checkbox name="published" defaultChecked={e.published} label="Published (visible)" />
           <Checkbox name="isOnline" defaultChecked={e.isOnline} label="Online event" />
           <Field label="Capacity" hint="Leave blank for unlimited"><Input type="number" min={1} name="capacity" defaultValue={e.capacity ?? ""} /></Field>
-          <Field label="CPD hours"><Input type="number" step="0.5" min={0} name="cpdHours" defaultValue={e.cpdHours ?? ""} /></Field>
           <SubmitButton className="w-full">Save event</SubmitButton>
         </Card>
       </aside>

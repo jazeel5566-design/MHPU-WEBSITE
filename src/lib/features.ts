@@ -72,7 +72,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { key: "members.news", label: "Member notices", paths: ["/members/news"] },
       { key: "members.elections", label: "Elections", paths: ["/members/elections"] },
       { key: "members.ballots", label: "Ballots & votes", paths: ["/members/ballots"] },
-      { key: "members.events", label: "Events & CPD", paths: ["/members/events"] },
+      { key: "members.events", label: "Events", paths: ["/members/events"] },
       { key: "members.documents", label: "Documents", paths: ["/members/documents"] },
       { key: "members.dues", label: "Dues & payments (incl. one-tap pay links)", paths: ["/members/dues", "/pay"] },
     ],

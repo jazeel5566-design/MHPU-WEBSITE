@@ -34,7 +34,7 @@ export default async function MembersLayout({ children }: { children: React.Reac
           { href: "/members/news", label: "Member notices", icon: Newspaper },
           { href: "/members/elections", label: "Elections", icon: Landmark, badge: openElections },
           { href: "/members/ballots", label: "Ballots & votes", icon: Vote, badge: openBallots },
-          { href: "/members/events", label: "Events & CPD", icon: CalendarDays },
+          { href: "/members/events", label: "Events", icon: CalendarDays },
           { href: "/members/documents", label: "Documents", icon: FileText },
         ] },
         { title: "Account", items: [

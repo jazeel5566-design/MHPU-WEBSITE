@@ -34,10 +34,8 @@ export const DV: Record<string, string> = {
   "signatures": "ސޮއި",
   "of": "ގެ ތެރެއިން",
   "going": "ބައިވެރިވާނެ",
-  "CPD hrs": "ސީޕީޑީ ގަޑި",
   "Meeting": "ބައްދަލުވުން",
   "Training": "ތަމްރީން",
-  "Cpd": "ސީޕީޑީ",
   "Rally": "ރެލީ",
   "Agm": "އަހަރީ ޖަލްސާ",
   "Webinar": "ވެބިނާ",
@@ -55,7 +53,6 @@ export const DV: Record<string, string> = {
   "Collective bargaining on pay, overtime and staffing.": "މުސާރަ، އިތުރުގަޑި އަދި މުވައްޒަފުންގެ ޢަދަދާ ބެހޭގޮތުން އެއްކޮށް ބާރުއެޅުން.",
   "Digital membership card": "ޑިޖިޓަލް މެމްބަރޝިޕް ކާޑު",
   "On your phone, verifiable with a QR code.": "ފޯނުގައި، ކިއުއާރް ކޯޑަކުން ޔަޤީންކުރެވޭ.",
-  "CPD & training": "ސީޕީޑީ އަދި ތަމްރީން",
   "Free and discounted sessions across the atolls.": "އަތޮޅުތަކުގައި ހިލޭ އަދި ހެޔޮ އަގުގައި ސެޝަންތައް.",
   "Open & track cases": "މައްސަލަ ހުށަހަޅައި ފޮލޯކުރުން",
   "Vote in e-ballots": "އޮންލައިންކޮށް ވޯޓުލުން",
@@ -120,7 +117,6 @@ export const DV: Record<string, string> = {
   "Unsafe staffing or violence": "ރައްކާތެރި ނޫން މުވައްޒަފުންގެ ޢަދަދު ނުވަތަ އަނިޔާ",
   "Disciplinary or grievance": "ޑިސިޕްލިނަރީ ނުވަތަ ޝަކުވާ",
   "Expatriate worker rights": "ބިދޭސީ މުވައްޒަފުންގެ ޙައްޤުތައް",
-  "Training & CPD": "ތަމްރީނާއި ސީޕީޑީ",
   "Newsroom": "ޚަބަރު",
   "Campaigns": "ކެމްޕެއިންތައް",
   "campaign won": "ކެމްޕެއިން ކާމިޔާބުވެއްޖެ",
@@ -172,7 +168,6 @@ export const DV: Record<string, string> = {
   "Confidential advice and representation at work": "މަސައްކަތުގެ މައްސަލަތަކުގައި ސިއްރު ލަފައާއި ތަމްސީލުކުރުން",
   "A collective voice on pay, overtime and safe staffing": "މުސާރަ، އިތުރުގަޑި އަދި ރައްކާތެރި މުވައްޒަފުންގެ ޢަދަދާ ބެހޭގޮތުން އެއް އަޑެއް",
   "Digital membership card & member-only resources": "ޑިޖިޓަލް މެމްބަރޝިޕް ކާޑާއި ހަމައެކަނި މެމްބަރުންނަށް ހާއްސަ ވަސީލަތްތައް",
-  "CPD training, events and a say in every ballot": "ސީޕީޑީ ތަމްރީން، ހަރަކާތްތަކާއި ކޮންމެ ވޯޓެއްގައި ރައުޔު ދިނުމުގެ ފުރުޞަތު",
   "Why join?": "މެމްބަރުވާންވީ ކީއްވެ؟",
 
   // ── About ──
@@ -242,8 +237,6 @@ export const DV: Record<string, string> = {
   "Thanks — we'll be in touch.": "ޝުކުރިއްޔާ — އަޅުގަނޑުމެން ގުޅާނަން.",
 
   // ── Events ──
-  "Meetings, training & CPD": "ބައްދަލުވުންތަކާއި ތަމްރީނާއި ސީޕީޑީ",
-  "Branch meetings, rights training and CPD sessions across the atolls — in person and online.": "އަތޮޅުތަކުގައި ބާއްވާ ބްރާންޗް ބައްދަލުވުންތައް، ޙައްޤުތަކާ ބެހޭ ތަމްރީނާއި ސީޕީޑީ ސެޝަންތައް — ސީދާ އަދި އޮންލައިން.",
   "All": "ހުރިހާ",
   "No upcoming events": "ކުރިއަށް އޮތް ހަރަކާތެއް ނެތް",
   "New events are added regularly.": "އާ ހަރަކާތްތައް ގަވާއިދުން އިތުރުކުރެވޭނެ.",

@@ -191,7 +191,7 @@ export const RESOURCE_CATEGORIES = [
   { id: "CONSTITUTION", label: "Constitution & rules" },
 ];
 
-export const EVENT_TYPES = ["MEETING", "TRAINING", "CPD", "RALLY", "AGM", "WEBINAR"] as const;
+export const EVENT_TYPES = ["MEETING", "TRAINING", "RALLY", "AGM", "WEBINAR"] as const;
 
 export const MEMBER_STATUSES = ["ACTIVE", "INACTIVE", "LAPSED", "SUSPENDED", "RESIGNED"] as const;
 

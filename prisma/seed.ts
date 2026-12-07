@@ -191,7 +191,7 @@ async function main() {
   const events = await Promise.all([
     { title: "Branch meeting: Malé & Kaafu", description: "Discuss the 2027 pay claim and the overtime campaign.", startsAt: at(4, 20, 30), location: "MHPU Hall, Malé", type: "MEETING", capacity: 120 },
     { title: "Know your rights: disciplinary procedures", description: "Practical training for members and reps.", startsAt: at(9, 21), location: "Online (Google Meet)", isOnline: true, type: "TRAINING", cpdHours: 2, meetingUrl: "https://meet.google.com/abc-defg-hij" },
-    { title: "CPD: Infection prevention update", description: "Accredited CPD session for nurses and allied health staff.", startsAt: at(14, 9), location: "Addu Equatorial Hospital", type: "CPD", cpdHours: 3, capacity: 40 },
+    { title: "Infection prevention update", description: "Session for nurses and allied health staff.", startsAt: at(14, 9), location: "Addu Equatorial Hospital", type: "TRAINING", capacity: 40 },
     { title: "Members' briefing: expatriate worker classification", description: "Members-only briefing in English.", startsAt: at(6, 21, 30), location: "Online (Zoom)", isOnline: true, type: "WEBINAR", visibility: "MEMBERS" },
     { title: "Annual General Assembly 2027", description: "Elect the executive committee and vote on motions.", startsAt: at(48, 9), location: "Dharubaaruge, Malé", type: "AGM", visibility: "MEMBERS", capacity: 400 },
   ].map((data) => db.event.create({ data })));

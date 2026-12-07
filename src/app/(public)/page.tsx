@@ -2,7 +2,7 @@ import Link from "next/link";
 import { postIn } from "@/lib/post-lang";
 import { audience } from "@/lib/audience-server";
 import {
-  ArrowRight, Banknote, Clock, ShieldAlert, Scale, Globe2, GraduationCap, HeartHandshake, Stethoscope,
+  ArrowRight, Banknote, Clock, ShieldAlert, Scale, Globe2, HeartHandshake, Stethoscope,
   Hospital, Ambulance, FlaskConical, Building2, Users, MapPinned, BadgeCheck,
 } from "lucide-react";
 import { db } from "@/lib/db";
@@ -24,7 +24,6 @@ const HELP_TASKS = [
   { icon: ShieldAlert, label: "Unsafe staffing or violence", href: "/get-help#safety" },
   { icon: Scale, label: "Disciplinary or grievance", href: "/get-help#discipline" },
   { icon: Globe2, label: "Expatriate worker rights", href: "/get-help#expat" },
-  { icon: GraduationCap, label: "Training & CPD", href: "/events?type=CPD" },
 ];
 
 const SECTORS = [
@@ -107,7 +106,7 @@ export default async function HomePage() {
           <h2 className="text-3xl font-extrabold tracking-tight">{t(lang, "howHelp")}</h2>
           <p className="mt-2 text-muted">{T("Pick a topic for practical guidance")}{f.path("/members/help") && <> {T("— or")} <Link href="/members/help/new" className="font-semibold text-brand-700 underline underline-offset-2">{T("open a case")}</Link> {T("if you're a member")}</>}.</p>
         </div>
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {HELP_TASKS.filter((x) => f.path(x.href)).map(({ icon: Icon, label, href }) => (
             <Link key={label} href={href} className="group flex flex-col items-center gap-3 rounded-2xl border border-line bg-white p-5 text-center transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
               <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700 transition group-hover:bg-brand-700 group-hover:text-white"><Icon className="size-6" /></span>
@@ -195,7 +194,7 @@ export default async function HomePage() {
           <h2 className="relative text-3xl font-extrabold leading-tight">{t(lang, "joinCtaTitle")}</h2>
           <p className="relative mt-2 text-sm font-semibold text-white/85">{T("Registration")} MVR {settings.registrationFee} · {T("Monthly")} MVR {settings.monthlyDues}</p>
           <ul className="relative mt-6 space-y-3 text-sm font-medium">
-            {["Confidential advice and representation at work", "A collective voice on pay, overtime and safe staffing", "Digital membership card & member-only resources", "CPD training, events and a say in every ballot"].map((b) => (
+            {["Confidential advice and representation at work", "A collective voice on pay, overtime and safe staffing", "Digital membership card & member-only resources", "Events and a say in every ballot"].map((b) => (
               <li key={b} className="flex gap-2.5"><BadgeCheck className="size-5 shrink-0" />{T(b)}</li>
             ))}
           </ul>
