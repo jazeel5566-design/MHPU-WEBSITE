@@ -101,7 +101,7 @@ export default async function PublicLayout({ children }: { children: React.React
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 md:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
             <Logo light />
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-brand-200">{t(lang, "footerAbout")}</p>
+            <p dir="auto" className="mt-4 max-w-sm text-sm leading-relaxed text-brand-200">{t(lang, "footerAbout")}</p>
             {f.on("site.newsletter") && <div className="mt-6">
               <div className="mb-2 text-sm font-semibold text-white">{t(lang, "newsletter")}</div>
               <NewsletterForm label={t(lang, "subscribe")} />

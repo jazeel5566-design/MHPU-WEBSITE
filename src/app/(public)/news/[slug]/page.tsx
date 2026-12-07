@@ -44,7 +44,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const [lang, a, f] = await Promise.all([getLang(), audience(), features()]);
   const post = await db.post.findFirst({ where: { slug, ...livePosts(["PUBLIC", "MEMBERS"]) }, include: { author: { select: { name: true } }, ...withColumn } });
-  if (!post) notFound();
+  if (!post || a.offNews.includes(post.category)) notFound();
 
   // Members only: the article itself, its news tab (e.g. Member notices), or the whole News page.
   const membersPost = post.visibility === "MEMBERS" || a.membersNews.includes(post.category) || a.membersOnly.has("page.news");

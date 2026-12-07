@@ -5,6 +5,7 @@ import { db } from "./db";
 import { getCurrentUser } from "./auth";
 import { POST_CATEGORIES, RESOURCE_CATEGORIES } from "./constants";
 import { AUDIENCE_KEYS, DEFAULT_MEMBERS_ONLY } from "./audience";
+import { getSettings } from "./settings";
 
 export const MEMBERS_ONLY_KEY = "membersOnly";
 
@@ -27,18 +28,21 @@ export const viewerIsMember = cache(async function viewerIsMember() {
 });
 
 export async function audience() {
-  const [membersOnly, isMember] = await Promise.all([getMembersOnly(), viewerIsMember()]);
+  const [membersOnly, isMember, settings] = await Promise.all([getMembersOnly(), viewerIsMember(), getSettings()]);
+  /** Newsroom sections switched off in Site settings: hidden from everyone (public and members). */
+  const offNews = settings.showPressReleases === "true" ? [] : ["PRESS_RELEASE"];
   const hidden = (key: string) => membersOnly.has(key) && !isMember;
   return {
     isMember,
     membersOnly,
+    offNews,
     /** Hidden from this visitor. */
     hidden,
     /** News categories / document categories that are members only (for everyone). */
     membersNews: POST_CATEGORIES.filter((c) => membersOnly.has(`news.${c.id}`)).map((c) => c.id),
     membersResources: RESOURCE_CATEGORIES.filter((c) => membersOnly.has(`resource.${c.id}`)).map((c) => c.id),
     /** …and the ones hidden from this visitor. */
-    hiddenNews: POST_CATEGORIES.filter((c) => hidden(`news.${c.id}`)).map((c) => c.id),
+    hiddenNews: POST_CATEGORIES.filter((c) => hidden(`news.${c.id}`) || offNews.includes(c.id)).map((c) => c.id),
     hiddenResources: RESOURCE_CATEGORIES.filter((c) => hidden(`resource.${c.id}`)).map((c) => c.id),
   };
 }

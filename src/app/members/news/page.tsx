@@ -9,11 +9,11 @@ export const metadata = { title: "Member notices" };
 
 export default async function MemberNews() {
   await requireActiveMember();
-  const { membersNews } = await audience();
+  const { membersNews, offNews } = await audience();
   // Member notices: articles marked members-only, plus every article in a members-only news tab.
   const [notices, latest] = await Promise.all([
-    db.post.findMany({ where: { AND: [livePosts(["PUBLIC", "MEMBERS"]), { OR: [{ visibility: "MEMBERS" }, { category: { in: membersNews } }] }] }, include: withColumn, orderBy: liveOrder, take: 12 }),
-    db.post.findMany({ where: { AND: [livePosts(["PUBLIC"]), { category: { notIn: membersNews } }] }, include: withColumn, orderBy: liveOrder, take: 6 }),
+    db.post.findMany({ where: { AND: [livePosts(["PUBLIC", "MEMBERS"]), { category: { notIn: offNews } }, { OR: [{ visibility: "MEMBERS" }, { category: { in: membersNews } }] }] }, include: withColumn, orderBy: liveOrder, take: 12 }),
+    db.post.findMany({ where: { AND: [livePosts(["PUBLIC"]), { category: { notIn: [...membersNews, ...offNews] } }] }, include: withColumn, orderBy: liveOrder, take: 6 }),
   ]);
   return (
     <div>

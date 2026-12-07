@@ -225,6 +225,11 @@ export function SettingsForm({ s, env }: { s: Settings; env: { bml: boolean; bml
         <Checkbox name="singleLanguageBoth" defaultChecked={s.singleLanguageBoth !== "false"} label="Show articles written in only one language on both the English and Dhivehi versions (in the language they were written in)" />
         <p className="text-xs text-muted">When switched off, the language toggle is hidden and everyone sees the English site. Dhivehi text already written in articles is kept and comes back if you switch it on again.</p>
       </section>
+      <section className="space-y-3">
+        <h2 className="font-bold">Newsroom</h2>
+        <Checkbox name="showPressReleases" defaultChecked={s.showPressReleases === "true"} label="Show the “Press release” section to the public and members" />
+        <p className="text-xs text-muted">When off, the Press release tab and its articles are hidden on the website and in the member portal. Editors can still file articles under it.</p>
+      </section>
       <section className="space-y-4">
         <h2 className="font-bold">Alert banner</h2>
         <Checkbox name="alertEnabled" defaultChecked={s.alertEnabled === "true"} label="Show the alert banner across the top of the public site" />
