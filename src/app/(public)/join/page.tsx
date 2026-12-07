@@ -1,4 +1,4 @@
-import { ShieldCheck, Megaphone, IdCard, GraduationCap } from "lucide-react";
+import { ShieldCheck, Megaphone, IdCard } from "lucide-react";
 import { joinFormProfessions } from "@/lib/professions";
 import { getSettings } from "@/lib/settings";
 import { joiningFee } from "@/lib/dues";
@@ -29,7 +29,6 @@ export default async function JoinPage() {
             { icon: ShieldCheck, t: "Protection at work", d: "Advice and representation from day one." },
             { icon: Megaphone, t: "A stronger voice", d: "Collective bargaining on pay, overtime and staffing." },
             { icon: IdCard, t: "Digital membership card", d: "On your phone, verifiable with a QR code." },
-            { icon: GraduationCap, t: "CPD & training", d: "Free and discounted sessions across the atolls." },
           ].map(({ icon: Icon, t, d }) => (
             <div key={t} className="flex gap-3 rounded-2xl border border-line p-4">
               <Icon className="size-6 shrink-0 text-coral-500" />

@@ -8,7 +8,7 @@ import { ButtonLink, EmptyState } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { getSitePhotos } from "@/lib/site-photos";
 
-export const metadata = { title: "Events & CPD" };
+export const metadata = { title: "Events" };
 export const dynamic = "force-dynamic";
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
@@ -23,7 +23,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   });
   return (
     <>
-      <PageHero kicker={T("Events")} title={T("Meetings, training & CPD")} desc={T("Branch meetings, rights training and CPD sessions across the atolls — in person and online.")} image={photos.events} />
+      <PageHero kicker={T("Events")} title={T("Meetings & events")} desc={T("Branch meetings and rights training across the atolls — in person and online.")} image={photos.events} />
       <div className="mx-auto max-w-4xl px-4 py-10">
         <div className="mb-6 flex flex-wrap gap-2">
           {[undefined, ...EVENT_TYPES].map((t) => (

@@ -31,7 +31,7 @@ export default async function MemberEvents({ searchParams }: { searchParams: Pro
   const tab = (on: boolean) => `rounded-full px-4 py-1.5 text-sm font-semibold ${on ? "bg-brand-700 text-white" : "text-ink hover:bg-sand-100"}`;
   return (
     <div>
-      <PageHeader title="Events & CPD" desc="RSVP to branch meetings, training and CPD. Online meetings can be joined from here. Minutes of past meetings are under Past meetings." />
+      <PageHeader title="Events" desc="RSVP to branch meetings and events. Online meetings can be joined from here. Minutes of past meetings are under Past meetings." />
       <div className="mb-5 inline-flex gap-1 rounded-full border border-line bg-white p-1">
         <Link href="/members/events" className={tab(!past)}>Upcoming</Link>
         <Link href="/members/events?tab=past" className={tab(past)}>Past meetings &amp; minutes</Link>

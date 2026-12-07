@@ -90,7 +90,6 @@ export function EventCard({ e, lang = "en", action, rsvpCount }: { e: EventLite;
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge tone="gray">{T(e.type.charAt(0) + e.type.slice(1).toLowerCase())}</Badge>
-          {e.cpdHours ? <Badge tone="green">{e.cpdHours} {T("CPD hrs")}</Badge> : null}
           {e.visibility === "MEMBERS" && <Badge tone="violet">{T("Members only")}</Badge>}
         </div>
         <h3 className="mt-1.5 font-bold text-ink">{pick(lang, e.title, e.titleDv)}</h3>
