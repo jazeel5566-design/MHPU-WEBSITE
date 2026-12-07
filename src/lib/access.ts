@@ -13,7 +13,7 @@ import { ROLE_LABELS, type Role } from "./constants";
 export type AreaKey =
   | "members" | "membersEdit" | "applications" | "dues" | "cases" | "finance"
   | "elections" | "unions" | "sms" | "sitePhotos" | "audit" | "features"
-  | "write" | "publish" | "photoStories";
+  | "write" | "publish" | "photoStories" | "minutes";
 
 type Area = { key: AreaKey; label: string; desc?: string; portal: "admin" | "editorial"; roles: Role[] };
 
@@ -33,7 +33,14 @@ export const AREAS: Area[] = [
   { key: "write", portal: "editorial", label: "Editorial: write articles", desc: "Their own drafts, sent for review.", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "AUTHOR"] },
   { key: "publish", portal: "editorial", label: "Editorial: publish & manage", desc: "All articles, columns, campaigns, events, documents. Includes writing.", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR"] },
   { key: "photoStories", portal: "editorial", label: "Photo stories", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "EDITOR", "TREASURER"] },
+  { key: "minutes", portal: "editorial", label: "Meeting minutes", desc: "Write and publish minutes; members invited to the meeting can read them.", roles: ["ADMIN", "GENERAL_SECRETARY"] },
 ];
+
+/**
+ * Areas that existed before a role's access was last saved. Areas added to the site later are given to
+ * each built-in role as shipped, so an earlier change in Staff & roles doesn't silently withhold them.
+ */
+const AREAS_BEFORE_MINUTES: AreaKey[] = ["members", "membersEdit", "applications", "dues", "cases", "finance", "elections", "unions", "sms", "sitePhotos", "audit", "features", "write", "publish", "photoStories"];
 
 export const AREA_KEYS = new Set<string>(AREAS.map((a) => a.key));
 const ADMIN_AREAS = AREAS.filter((a) => a.portal === "admin").map((a) => a.key);
@@ -63,7 +70,13 @@ export function parseRoleAccess(raw: string | null | undefined): RoleAccess {
   try {
     const v = JSON.parse(raw || "{}");
     const out: RoleAccess = {};
-    for (const r of EDITABLE_ROLES) if (Array.isArray(v?.[r])) out[r] = v[r].filter((k: unknown) => typeof k === "string" && AREA_KEYS.has(k)) as AreaKey[];
+    const known = new Set<string>(Array.isArray(v?._known) ? v._known : AREAS_BEFORE_MINUTES);
+    for (const r of EDITABLE_ROLES) {
+      if (!Array.isArray(v?.[r])) continue;
+      const saved = v[r].filter((k: unknown) => typeof k === "string" && AREA_KEYS.has(k)) as AreaKey[];
+      const added = defaultAreasOf(r).filter((k) => !known.has(k) && !saved.includes(k));
+      out[r] = AREAS.map((a) => a.key).filter((k) => saved.includes(k) || added.includes(k));
+    }
     return out;
   } catch { return {}; }
 }
@@ -94,7 +107,7 @@ export function homeFor(u: Who | string): string {
   if (who.role === "MEMBER") return "/members";
   // Finance-only staff (like the Treasurer) start on Financial reports.
   if (canUseAdmin(who)) return !isAdmin(who) && !can(who, "cases") && can(who, "finance") ? "/admin/finance" : "/admin";
-  if (canUseEditorial(who)) return can(who, "write") ? "/editorial" : "/editorial/photo-stories";
+  if (canUseEditorial(who)) return can(who, "write") ? "/editorial" : can(who, "photoStories") ? "/editorial/photo-stories" : "/editorial/minutes";
   return "/admin"; // a staff login without access yet: the admin portal explains it
 }
 

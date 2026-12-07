@@ -22,3 +22,16 @@ export function cleanMeetingUrl(raw: string): string | null {
     return null;
   }
 }
+
+/** "Sun 6 Dec 2026, 21:40" (Maldives time, see src/instrumentation.ts). */
+export const formatWhen = (d: Date) =>
+  d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * For a meeting that is over: "Ended on Sun 6 Dec 2026, 21:40" when the end time is known
+ * (set on the event, or recorded with "End meeting now"), otherwise when it was held.
+ */
+export function endedLabel(e: { startsAt: Date; endsAt: Date | null }, now = new Date()): string | null {
+  if (meetingState(e, now) !== "ENDED" && !(e.endsAt && e.endsAt <= now)) return null;
+  return e.endsAt ? `Ended on ${formatWhen(e.endsAt)}` : `Held on ${formatWhen(e.startsAt)}`;
+}

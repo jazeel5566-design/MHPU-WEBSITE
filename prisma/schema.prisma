@@ -272,6 +272,11 @@ model Event {
   includeInactive Boolean   @default(false) // also invite/email members who are not active
   emailedAt       DateTime? // last time the invitation email went out
   emailedCount    Int       @default(0)
+  // Meeting minutes, written by the General Secretary; members invited to the meeting can read them once published
+  minutes            String?
+  minutesPublishedAt DateTime?
+  minutesUpdatedAt   DateTime?
+  minutesById        String?
   createdAt   DateTime @default(now())
 
   rsvps       EventRsvp[]
