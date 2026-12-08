@@ -15,7 +15,7 @@ import { SITE_PHOTOS, settingKey, type SitePhotoKey } from "@/lib/site-photos";
 import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
 import { unionNumberFor } from "@/lib/unions";
 import { sendEmail } from "@/lib/email";
-import { aliasesOf, workplaceKey } from "@/lib/workplace";
+import { aliasesOf, pickUnion, workplaceKey } from "@/lib/workplace";
 import { AREAS, AREA_KEYS, EDITABLE_ROLES, areasOfRole, defaultAreasOf, isAdmin } from "@/lib/access";
 import { ROLE_ACCESS_KEY, getRoleAccess } from "@/lib/staff-access";
 import { fromLocalInput } from "@/lib/dates";
@@ -71,7 +71,11 @@ export async function approveApplication(_: AState, fd: FormData): Promise<AStat
 
   const pw = tempPassword();
   const membershipNo = await nextMembershipNo();
-  const affiliateId = optStr(fd, "affiliateId") ?? app.affiliateId;
+  // "auto" (the default choice): place them by workplace, then atoll, then the default union.
+  const chosen = optStr(fd, "affiliateId");
+  const affiliateId = chosen === "auto"
+    ? pickUnion(app.employer, app.atoll, await db.affiliate.findMany({ where: { active: true }, select: { id: true, name: true, workplace: true, matchNames: true, covers: true, atolls: true } }))?.union.id ?? null
+    : chosen ?? null;
   const nationality = /^maldives$/i.test(app.country.trim()) ? "Maldivian" : app.country;
   // "Other: …" professions: staff may correct the wording, and it's added to the dropdown.
   const newProfession = optStr(fd, "newProfession");
