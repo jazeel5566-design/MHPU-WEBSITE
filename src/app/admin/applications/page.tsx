@@ -10,6 +10,7 @@ import { Badge, Card, EmptyState, Input, PageHeader, StatusBadge, buttonClass } 
 import { ApproveForm } from "@/components/admin/forms";
 import { SubmitButton } from "@/components/submit-button";
 import { isAdmin } from "@/lib/access";
+import { pickUnion } from "@/lib/workplace";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,13 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const { status = "PENDING" } = await searchParams;
   const [apps, affiliates] = await Promise.all([
     db.application.findMany({ where: { status }, include: { affiliate: { select: { name: true } } }, orderBy: { createdAt: status === "PENDING" ? "asc" : "desc" }, take: 100 }),
-    db.affiliate.findMany({ select: { id: true, shortName: true } }),
+    db.affiliate.findMany({ select: { id: true, shortName: true, name: true, active: true, workplace: true, matchNames: true, covers: true, atolls: true } }),
   ]);
   const members = await db.member.findMany({ where: { id: { in: apps.map((a) => a.memberId).filter((x): x is string => !!x) } }, select: { id: true, membershipNo: true } });
   const noOf = (id: string | null) => members.find((m) => m.id === id)?.membershipNo;
+  // What "Automatic" would pick today: workplace, then atoll, then the default union.
+  const activeUnions = affiliates.filter((u) => u.active);
+  const autoFor = (a: { employer: string; atoll: string | null }) => { const p = pickUnion(a.employer, a.atoll, activeUnions); return p ? { shortName: p.union.shortName, why: p.why } : null; };
   return (
     <div>
       <PageHeader title="Membership applications"
@@ -93,7 +97,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               </div>
               {a.status === "PENDING" && (
                 <div className="flex flex-col gap-4 border-t border-line px-5 py-4 lg:flex-row lg:items-end lg:justify-between">
-                  <ApproveForm id={a.id} affiliates={affiliates} defaultAffiliateId={a.affiliateId} otherProfession={otherProfessionText(a.profession)} />
+                  <ApproveForm id={a.id} affiliates={affiliates} auto={autoFor(a)} otherProfession={otherProfessionText(a.profession)} />
                   <form action={rejectApplication} className="flex items-end gap-2">
                     <input type="hidden" name="id" value={a.id} />
                     <Input name="note" placeholder="Reason (optional)" className="h-9 py-1.5" />

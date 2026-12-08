@@ -78,7 +78,7 @@ export default async function AboutPage() {
             )}
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photos.islands} alt={T("Aerial view of a Maldivian island")} className="h-full min-h-80 w-full rounded-3xl object-cover" />
+          <img src={photos.islands} alt={T("Aerial view of a Maldivian island")} className="aspect-[4/3] w-full self-start rounded-3xl object-cover lg:sticky lg:top-24" />
         </div>
       </section>}
 

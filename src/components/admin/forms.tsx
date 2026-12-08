@@ -25,7 +25,9 @@ function Result({ state }: { state: AState }) {
   );
 }
 
-export function ApproveForm({ id, affiliates, defaultAffiliateId, otherProfession }: { id: string; affiliates: { id: string; shortName: string }[]; defaultAffiliateId?: string | null; otherProfession?: string | null }) {
+const WHY = { workplace: "by workplace", atoll: "by atoll", default: "default union" } as const;
+
+export function ApproveForm({ id, affiliates, auto, otherProfession }: { id: string; affiliates: { id: string; shortName: string }[]; auto?: { shortName: string; why: keyof typeof WHY } | null; otherProfession?: string | null }) {
   const [state, action] = useActionState<AState, FormData>(approveApplication, {});
   if (state.ok)
     return (
@@ -38,7 +40,7 @@ export function ApproveForm({ id, affiliates, defaultAffiliateId, otherProfessio
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="id" value={id} />
-      <Field label="Workplace union"><Select name="affiliateId" defaultValue={defaultAffiliateId ?? ""} className="h-9 py-1.5"><option value="">None</option>{affiliates.map((a) => <option key={a.id} value={a.id}>{a.shortName}</option>)}</Select></Field>
+      <Field label="Workplace union"><Select name="affiliateId" defaultValue="auto" className="h-9 py-1.5"><option value="auto">Automatic{auto ? ` — ${auto.shortName} (${WHY[auto.why]})` : " — no union set up"}</option><option value="">None</option>{affiliates.map((a) => <option key={a.id} value={a.id}>{a.shortName}</option>)}</Select></Field>
       {otherProfession && <Field label="Add profession to the list" hint="They chose Other. Correct the wording if needed; clear it to leave the list unchanged."><Input name="newProfession" defaultValue={otherProfession} maxLength={80} className="h-9 py-1.5" /></Field>}
       <SubmitButton size="sm" pendingText="Approving…">Approve & create login</SubmitButton>
       {state.error && <div className="w-full"><Result state={state} /></div>}
