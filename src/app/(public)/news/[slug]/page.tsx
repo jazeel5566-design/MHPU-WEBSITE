@@ -10,7 +10,8 @@ import { livePosts, liveOrder, postsForLang, withColumn } from "@/lib/content";
 import { renderMarkdown } from "@/lib/markdown";
 import { formatDate, readingTime } from "@/lib/utils";
 import { siteUrl } from "@/lib/security";
-import { coverFor } from "@/lib/images";
+import { SHARE_IMAGE } from "@/lib/images";
+import { PostCover } from "@/components/post-cover";
 import { Badge, ButtonLink } from "@/components/ui";
 import { PostCard, sectionLabel } from "@/components/public/cards";
 import { ShareButtons } from "@/components/public/forms";
@@ -24,10 +25,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const p = await db.post.findUnique({ where: { slug }, select: { title: true, titleDv: true, excerpt: true, excerptDv: true, coverImage: true } });
   if (!p) return {};
   const v = postIn(p, await getLang());
-  // Shared links need all of this for a preview, so articles without a cover use the photo shown on their card.
+  // Shared links need all of this for a preview, so articles without a cover use the MHPU logo image.
   const site = await siteUrl();
   const description = v.excerpt || undefined;
-  const images = [new URL(p.coverImage || coverFor(slug), site).toString()];
+  const images = [new URL(p.coverImage || SHARE_IMAGE, site).toString()];
   return {
     title: v.title,
     ...(description ? { description } : {}),
@@ -160,8 +161,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                     return (
                       <li key={p.id}>
                         <Link href={`/news/${p.slug}`} className="group flex gap-3 py-3">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={p.coverImage || coverFor(p.slug)} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
+                          <PostCover src={p.coverImage} className="size-16 shrink-0 rounded-lg" />
                           <span className="min-w-0">
                             <span className={`line-clamp-3 text-sm font-semibold leading-snug group-hover:text-brand-700 ${s.dv ? "dv-text" : ""}`} dir={s.dv ? "rtl" : undefined}>{s.title}</span>
                             <span className="mt-1 block text-xs text-muted">{formatDate(p.publishedAt)}</span>
