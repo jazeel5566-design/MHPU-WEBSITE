@@ -10,7 +10,8 @@ import { audit } from "@/lib/audit";
 import { str, optStr } from "@/lib/utils";
 import { DEFAULT_SETTINGS, getSettings } from "@/lib/settings";
 import { ATOLLS, ROLES, ROLE_LABELS, STAFF_ROLES } from "@/lib/constants";
-import { removeApplicationFiles, saveImage } from "@/lib/storage";
+import { removeApplicationFiles, saveIdDocument, saveImage } from "@/lib/storage";
+import { memberIdCopy } from "@/lib/member-id";
 import { SITE_PHOTOS, settingKey, type SitePhotoKey } from "@/lib/site-photos";
 import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
 import { unionNumberFor } from "@/lib/unions";
@@ -90,7 +91,7 @@ export async function approveApplication(_: AState, fd: FormData): Promise<AStat
     const union = await unionNumberFor(tx, affiliateId ?? null);
     const member = await tx.member.create({
       data: {
-        membershipNo, fullName: app.fullName, idNumber: app.idNumber, nationality, address: app.address, phone: app.phone, email: app.email,
+        membershipNo, fullName: app.fullName, idNumber: app.idNumber, idDocFile: app.idDocFile, idDocAt: app.idDocFile ? app.createdAt : null, nationality, address: app.address, phone: app.phone, email: app.email,
         profession, role: app.jobTitle, employer: app.employer, atoll: app.atoll ?? "Not specified", island: app.island,
         userId: user.id, status: "ACTIVE", duesPaidUntil, // approved applicants are active straight away
         ...union,
@@ -123,12 +124,16 @@ export async function rejectApplication(fd: FormData) {
 }
 
 /** Permanently delete an application and the applicant's ID copy + signature
- *  (spam, duplicates, or a data-removal request). Member records are not affected. */
+ *  (spam, duplicates, or a data-removal request). Member records are not affected:
+ *  an approved member keeps their ID copy on the member record. */
 export async function deleteApplication(fd: FormData) {
   const admin = await requireAdmin("/admin");
   const app = await db.application.findUnique({ where: { id: str(fd, "id") } });
   if (!app) return;
-  await removeApplicationFiles([app.idDocFile, app.signatureFile, app.paymentSlipFile]);
+  // Members approved before copies were kept on the member record: hand theirs over first.
+  if (app.memberId && app.idDocFile) await db.member.updateMany({ where: { id: app.memberId, idDocFile: null }, data: { idDocFile: app.idDocFile, idDocAt: app.createdAt } });
+  const idKept = !!app.idDocFile && (await db.member.count({ where: { idDocFile: app.idDocFile } })) > 0;
+  await removeApplicationFiles([idKept ? null : app.idDocFile, app.signatureFile, app.paymentSlipFile]);
   await db.application.delete({ where: { id: app.id } });
   await audit(admin.id, "application_delete", "Application", app.id, `${app.reference} ${app.fullName}`);
   revalidatePath("/admin", "layout");
@@ -173,6 +178,31 @@ export async function updateMember(_: AState, fd: FormData): Promise<AState> {
   await audit(admin.id, "member_update", "Member", id, changes || undefined);
   revalidatePath(`/admin/members/${id}`);
   return { ok: true, message: "Member updated." };
+}
+
+/** Upload a member's ID / passport copy, or replace the one on their record. */
+export async function uploadMemberId(_: AState, fd: FormData): Promise<AState> {
+  const staff = await requireAccess("membersEdit", "/admin");
+  const id = str(fd, "id");
+  const m = await db.member.findUnique({ where: { id }, select: { membershipNo: true, idDocFile: true } });
+  if (!m) return { error: "Member not found." };
+  const file = fd.get("idFile");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo or PDF of the ID card or passport." };
+  const had = !!(await memberIdCopy(id));
+  let name: string;
+  try { name = await saveIdDocument(file, ["application/pdf", "image/jpeg", "image/png", "image/webp"]); } catch (e) { return { error: (e as Error).message }; }
+  await db.member.update({ where: { id }, data: { idDocFile: name, idDocAt: new Date() } });
+  await audit(staff.id, had ? "id_copy_replace" : "id_copy_upload", "Member", id, m.membershipNo);
+  await removeUnusedIdCopy(m.idDocFile);
+  revalidatePath(`/admin/members/${id}`);
+  return { ok: true, message: had ? "ID copy replaced." : "ID copy uploaded." };
+}
+
+/** Delete an ID copy no member record uses any more, unless it's still part of an application. */
+async function removeUnusedIdCopy(file: string | null) {
+  if (!file) return;
+  if (await db.application.count({ where: { idDocFile: file } })) return;
+  try { await removeApplicationFiles([file]); } catch (e) { console.error("Old ID copy not deleted:", (e as Error).message); }
 }
 
 /** A staff member has checked and corrected an imported/flagged record. */
@@ -531,6 +561,7 @@ export async function deleteMember(fd: FormData) {
       await tx.user.delete({ where: { id: m!.user.id } });
     }
   });
+  await removeUnusedIdCopy(m!.idDocFile);
   await audit(admin.id, "member_delete", "Member", id, `${m!.membershipNo} ${m!.fullName}`);
   redirect("/admin/members?deleted=" + encodeURIComponent(`${m!.fullName} (${m!.membershipNo})`));
 }

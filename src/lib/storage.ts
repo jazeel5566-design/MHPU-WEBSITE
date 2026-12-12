@@ -146,11 +146,11 @@ export async function readDocument(fileUrl: string) {
 }
 
 // ─── Membership applications (ADMIN-only) ───────────────────────────
-export async function saveIdDocument(file: File) {
+export async function saveIdDocument(file: File, allowed = ID_DOC_TYPES) {
   if (file.size > MAX_UPLOAD) throw new Error("The ID/passport file is larger than 4 MB. Please upload a smaller photo or PDF.");
   const buf = Buffer.from(await file.arrayBuffer());
   let t;
-  try { t = verifyContent(buf, file.type, ID_DOC_TYPES); } catch { throw new Error("Upload your ID or passport as a photo (JPG/PNG) or PDF."); }
+  try { t = verifyContent(buf, file.type, allowed); } catch { throw new Error("Upload the ID or passport as a photo (JPG/PNG) or PDF."); }
   const name = safeName("id", t.ext);
   await put("applications", name, buf, t.mime);
   return name;

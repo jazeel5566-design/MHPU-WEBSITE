@@ -73,6 +73,8 @@ model Member {
   membershipNo   String    @unique
   fullName       String
   idNumber       String // National ID card or passport/work-permit number
+  idDocFile      String? // private file: ID / passport copy (from the application, or uploaded by staff)
+  idDocAt        DateTime? // when that copy was received
   nationality    String    @default("Maldivian")
   address        String?
   phone          String
