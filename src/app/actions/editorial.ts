@@ -6,10 +6,11 @@ import { db } from "@/lib/db";
 import { requireAccess } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { slugify, str, optStr } from "@/lib/utils";
-import { saveImage, saveDocument } from "@/lib/storage";
+import { saveImage, saveDocument, removeDocument } from "@/lib/storage";
+import { cleanLink, isLinkResource } from "@/lib/resource-link";
 import { getPhotoStories, savePhotoStories } from "@/lib/photo-stories";
 import { importLegacyPosts } from "@/lib/legacy-news";
-import { COLUMN_CATEGORY, COLUMN_PREFIX, EDITORIAL_BYLINE, POST_CATEGORIES } from "@/lib/constants";
+import { COLUMN_CATEGORY, COLUMN_PREFIX, EDITORIAL_BYLINE, POST_CATEGORIES, RESOURCE_CATEGORIES } from "@/lib/constants";
 import { can } from "@/lib/access";
 import { emailEventInvitation, isGroupToken } from "@/lib/event-invites";
 import { staffIdsWithAccess } from "@/lib/staff-access";
@@ -339,24 +340,44 @@ export async function deleteMedia(fd: FormData) {
   revalidatePath("/editorial/media");
 }
 
+/** Add or edit (with an id) a resource: an uploaded document, or a link to another website. */
 export async function saveResource(_: EState, fd: FormData): Promise<EState> {
   const user = await requireAccess("publish", "/editorial");
+  const id = optStr(fd, "id");
+  const old = id ? await db.resource.findUnique({ where: { id } }) : null;
+  if (id && !old) return { error: "That item no longer exists." };
   const title = str(fd, "title");
-  const file = fd.get("file");
-  if (title.length < 3) return { error: "Add a document title." };
-  if (!(file instanceof File) || file.size === 0) return { error: "Choose a file to upload." };
-  try {
-    const saved = await saveDocument(file);
-    const r = await db.resource.create({
-      data: { title, description: optStr(fd, "description"), category: str(fd, "category") || "GUIDE", visibility: str(fd, "visibility") === "MEMBERS" ? "MEMBERS" : "PUBLIC", fileUrl: saved.fileUrl, fileSize: saved.size },
-    });
+  if (title.length < 3) return { error: "Add a title." };
+  const category = str(fd, "category") || "GUIDE";
+  if (!RESOURCE_CATEGORIES.some((c) => c.id === category)) return { error: "Choose a category." };
+  const isLink = str(fd, "kind") === "link";
+
+  let source: { fileUrl: string; fileSize: number | null } | null = null; // null = keep what's there
+  if (isLink) {
+    const url = cleanLink(str(fd, "url"));
+    if (!url) return { error: "That web address doesn't look right. Copy it from the browser's address bar, e.g. https://example.com/page" };
+    if (url !== old?.fileUrl) source = { fileUrl: url, fileSize: null };
+  } else {
+    const file = fd.get("file");
+    if (file instanceof File && file.size > 0) {
+      try { const saved = await saveDocument(file); source = { fileUrl: saved.fileUrl, fileSize: saved.size }; } catch (e) { return { error: (e as Error).message }; }
+    } else if (!old || isLinkResource(old.fileUrl)) return { error: "Choose a file to upload." };
+  }
+
+  const data = { title, description: optStr(fd, "description") ?? null, category, visibility: str(fd, "visibility") === "MEMBERS" ? "MEMBERS" : "PUBLIC" };
+  if (old) {
+    // A new file or link is a new version: the date shown on the page moves to today.
+    await db.resource.update({ where: { id: old.id }, data: { ...data, ...(source ? { ...source, createdAt: new Date() } : {}) } });
+    await audit(user.id, "resource_update", "Resource", old.id, title);
+    if (source && !isLinkResource(old.fileUrl)) await removeDocument(old.fileUrl).catch((e) => console.error("Old document not deleted:", e));
+  } else {
+    const r = await db.resource.create({ data: { ...data, ...source! } });
     await audit(user.id, "resource_create", "Resource", r.id, title);
-  } catch (e) {
-    return { error: (e as Error).message };
   }
   revalidatePath("/editorial/resources");
   revalidatePath("/resources");
-  return { ok: true, message: "Document uploaded." };
+  if (old) redirect("/editorial/resources?saved=1");
+  return { ok: true, message: isLink ? "Link added." : "Document uploaded." };
 }
 
 export async function updateResourceVisibility(fd: FormData) {
