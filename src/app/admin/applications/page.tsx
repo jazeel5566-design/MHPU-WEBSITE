@@ -89,7 +89,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                   )}
                   {isAdmin(user) && <form action={deleteApplication} className="border-t border-line pt-3">
                     <input type="hidden" name="id" value={a.id} />
-                    <SubmitButton size="sm" variant="ghost" className="w-full text-red-600" confirm={`Permanently delete ${a.reference} (${a.fullName}) including the ID copy and signature? This can't be undone.`}>
+                    <SubmitButton size="sm" variant="ghost" className="w-full text-red-600" confirm={`Permanently delete ${a.reference} (${a.fullName}) including the ${a.memberId ? "signature and payment slip? The ID copy stays on the member's record." : "ID copy and signature?"} This can't be undone.`}>
                       <Trash2 className="size-4" /> Delete permanently
                     </SubmitButton>
                   </form>}

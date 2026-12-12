@@ -12,8 +12,10 @@ import { MemberEditForm, PaymentForm, ResetPasswordForm } from "@/components/adm
 import { deleteMember, markReviewed } from "@/app/actions/admin";
 import { SubmitButton } from "@/components/submit-button";
 import { Notice } from "@/components/ui";
-import { Trash2, ClipboardCheck } from "lucide-react";
+import { Trash2, ClipboardCheck, FileText, ExternalLink } from "lucide-react";
 import { can, isAdmin as isAdminUser } from "@/lib/access";
+import { canUploadIdCopy, canViewIdCopy, memberIdCopy } from "@/lib/member-id";
+import { IdCopyForm } from "@/components/admin/id-copy-form";
 
 export default async function MemberDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const user = await requireAccess("members", "/admin");
@@ -27,6 +29,8 @@ export default async function MemberDetail({ params, searchParams }: { params: P
   if (!m) notFound();
   const isAdmin = isAdminUser(user);
   const canEdit = can(user, "membersEdit"); // Administrator and Treasurer, or a role with this access
+  const canSeeId = canViewIdCopy(user);
+  const idCopy = canSeeId ? await memberIdCopy(m.id) : null;
   return (
     <div>
       <Link href="/admin/members" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4 rtl:rotate-180" /> Members</Link>
@@ -68,6 +72,19 @@ export default async function MemberDetail({ params, searchParams }: { params: P
             <dl className="divide-y divide-line text-sm">
               {[["Union number", m.unionMemberNo ?? "—"], ["Email", m.email || "—"], ["Phone", m.phone || "—"], ["Address", m.address ?? "—"], ["ID / passport", canEdit ? m.idNumber : m.idNumber.replace(/.(?=.{3})/g, "•")], ["Nationality", m.nationality], ["Location", [m.island, m.atoll].filter(Boolean).join(", ")], ["Last login", formatDateTime(m.user?.lastLoginAt)], ["Automatic payment", m.autopay ? `On · ${m.autopayMonths} month(s)${m.autopayCardLabel ? ` · ${m.autopayCardLabel}` : " · pay link by SMS"}` : "Off"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3 px-5 py-2.5"><dt className="text-muted">{k}</dt><dd className="break-all text-end font-medium">{v}</dd></div>)}
             </dl>
+            {canSeeId && (
+              <div className="space-y-4 border-t border-line p-5">
+                {idCopy ? (
+                  <div>
+                    <a href={`/api/members/${m.id}/id`} target="_blank" className="flex items-center gap-2 rounded-xl bg-white p-3 text-sm font-semibold ring-1 ring-line hover:ring-brand-400">
+                      <FileText className="size-5 text-brand-600" /> ID / passport copy <ExternalLink className="ms-auto size-3.5 text-muted" />
+                    </a>
+                    <p className="mt-2 text-xs text-muted">{idCopy.reference ? `Sent with application ${idCopy.reference} on ${formatDate(idCopy.at)}.` : `Received ${formatDate(idCopy.at)}.`}</p>
+                  </div>
+                ) : <p className="text-sm text-muted">No ID / passport copy on file.</p>}
+                {canUploadIdCopy(user) && <IdCopyForm memberId={m.id} replace={!!idCopy} />}
+              </div>
+            )}
           </Card>
           {canEdit && <Card><CardHeader title="Record a payment" /><div className="p-5"><PaymentForm memberId={m.id} dues={Number(s.monthlyDues) || 100} registrationFee={Number(s.registrationFee) || 100} /></div></Card>}
           <Card>
