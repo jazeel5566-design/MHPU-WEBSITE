@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useRef } from "react";
-import { saveCampaign, saveEvent, uploadMedia, saveResource, type EState } from "@/app/actions/editorial";
-import { EVENT_TYPES, RESOURCE_CATEGORIES } from "@/lib/constants";
+import { saveCampaign, saveEvent, uploadMedia, type EState } from "@/app/actions/editorial";
+import { EVENT_TYPES } from "@/lib/constants";
 import { Card, Field, Input, Notice, Select, Textarea, Checkbox } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { EventAudience, type InviteOptions } from "./event-audience";
@@ -97,24 +97,6 @@ export function MediaUpload() {
       <SubmitButton pendingText="Uploading…">Upload</SubmitButton>
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
       {state.ok && <p className="text-sm text-emerald-700">{state.message}</p>}
-    </form>
-  );
-}
-
-export function ResourceUpload() {
-  const [state, action] = useActionState<EState, FormData>(saveResource, {});
-  const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (state.ok) ref.current?.reset(); }, [state]);
-  return (
-    <form ref={ref} action={action} className="grid gap-4 sm:grid-cols-2">
-      {state.error && <div className="sm:col-span-2"><Notice tone="red">{state.error}</Notice></div>}
-      {state.ok && <div className="sm:col-span-2"><Notice>{state.message}</Notice></div>}
-      <Field label="Title" required><Input name="title" required /></Field>
-      <Field label="File (PDF, Word, Excel · max 4 MB)" required><Input type="file" name="file" required className="file:me-3 file:rounded-full file:border-0 file:bg-brand-50 file:px-3 file:py-1 file:text-sm file:font-semibold file:text-brand-800" /></Field>
-      <Field label="Category"><Select name="category" defaultValue="GUIDE">{RESOURCE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select></Field>
-      <Field label="Who can download it?"><Select name="visibility" defaultValue="PUBLIC"><option value="PUBLIC">Everyone</option><option value="MEMBERS">Members only</option></Select></Field>
-      <Field label="Short description" className="sm:col-span-2"><Input name="description" /></Field>
-      <div><SubmitButton pendingText="Uploading…">Upload document</SubmitButton></div>
     </form>
   );
 }

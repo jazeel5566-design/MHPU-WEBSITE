@@ -95,6 +95,7 @@ export const DV: Record<string, string> = {
   "Hide password": "ޕާސްވޯޑު ފޮރުވާ",
   "Show password": "ޕާސްވޯޑު ދައްކާ",
   "Open menu": "މެނޫ ހުޅުވާ",
+  "Open link": "ލިންކް ހުޅުވާ",
   "Close menu": "މެނޫ ބަންދުކުރޭ",
   "Text size": "އަކުރުގެ ބޮޑުމިން",
   "Text": "އަކުރު",

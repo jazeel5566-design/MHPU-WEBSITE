@@ -145,6 +145,19 @@ export async function readDocument(fileUrl: string) {
   return get("resources", fileUrl.replace(/^storage:/, ""));
 }
 
+/** Delete a document's stored file (when a new version replaces it). */
+export async function removeDocument(fileUrl: string) {
+  if (!fileUrl.startsWith("storage:")) return;
+  const name = path.basename(fileUrl.slice("storage:".length));
+  const sb = supabase();
+  if (sb) {
+    const { error } = await sb.storage.from(BUCKETS.resources).remove([name]);
+    if (error) throw new Error(`Could not delete file: ${error.message}`);
+    return;
+  }
+  await unlink(path.join(LOCAL_DIRS.resources, name)).catch(() => {});
+}
+
 // ─── Membership applications (ADMIN-only) ───────────────────────────
 export async function saveIdDocument(file: File, allowed = ID_DOC_TYPES) {
   if (file.size > MAX_UPLOAD) throw new Error("The ID/passport file is larger than 4 MB. Please upload a smaller photo or PDF.");

@@ -27,7 +27,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       headers: {
         "Content-Type": mimeFor(r.fileUrl),
         "Content-Disposition": `inline; filename="${slugify(r.title)}.${ext}"`,
-        "Cache-Control": forMembers ? "private, no-store" : "public, max-age=3600",
+        "Cache-Control": forMembers ? "private, no-store" : "public, no-cache",
       },
     });
   } catch {
