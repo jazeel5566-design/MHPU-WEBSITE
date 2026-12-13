@@ -11,7 +11,7 @@ import { requireMember, requireActiveMember } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str } from "@/lib/utils";
 import { memberCanSeeEvent } from "@/lib/event-invites";
-import { CASE_TYPES, MIN_PASSWORD_LENGTH } from "@/lib/constants";
+import { CASE_TYPES, MAX_DUES_MONTHS, MIN_PASSWORD_LENGTH, validDuesMonths } from "@/lib/constants";
 
 export type MState = { ok?: boolean; error?: string; message?: string };
 
@@ -149,7 +149,8 @@ export async function startOnlinePayment(fd: FormData) {
   if (s.paymentsEnabled !== "true") redirect("/members/dues?payment=off");
   const provider = s.paymentProvider === "BML" ? "BML" : "TEST";
   if (provider === "TEST" && !(await testCheckoutAllowed(user.role))) redirect("/members/dues?payment=off");
-  const months = [1, 3, 6, 12].includes(Number(str(fd, "months"))) ? Number(str(fd, "months")) : 1;
+  const months = Number(str(fd, "months"));
+  if (!validDuesMonths(months)) redirect("/members/dues?payment=error&msg=" + encodeURIComponent(`Choose 1 to ${MAX_DUES_MONTHS} months.`));
   const amount = months * (Number(s.monthlyDues) || 100);
   const intent = await db.paymentIntent.create({ data: { memberId: member.id, months, amount, provider } });
   const { siteUrl } = await import("@/lib/security");

@@ -6,10 +6,11 @@ import { db } from "@/lib/db";
 import { requireMember } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { formatDate, mvr } from "@/lib/utils";
-import { DUES_MONTHS } from "@/lib/constants";
+import { DUES_MONTHS, MAX_DUES_MONTHS } from "@/lib/constants";
 import { Badge, Card, CardHeader, EmptyState, Notice, PageHeader, Select, Table, Td, Th } from "@/components/ui";
 import { CopyButton } from "@/components/members/copy-button";
 import { DuesSlipForm } from "@/components/members/dues-slip-form";
+import { MonthsPicker } from "@/components/members/months-picker";
 
 export const metadata = { title: "Dues" };
 
@@ -78,7 +79,7 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
                 <dt className="text-xs text-muted">Remark to write on the transfer</dt>
                 <dd className="mt-1 flex flex-wrap items-center gap-3"><span className="font-mono font-semibold">{member.membershipNo}</span><CopyButton value={member.membershipNo} /></dd>
               </div>
-              <div><dt className="text-xs text-muted">Amount</dt><dd>{choices.map((c) => `${monthsLabel(c.months)}: MVR ${c.amount.toLocaleString()}`).join(" · ")}</dd></div>
+              <div><dt className="text-xs text-muted">Amount</dt><dd>MVR {dues.toLocaleString()} per month. Pay for as many months as you like (up to {MAX_DUES_MONTHS}), e.g. 3 months = MVR {(3 * dues).toLocaleString()}.</dd></div>
               {s.bankDetails && <p className="rounded-xl bg-sand-50 p-3 text-muted">{s.bankDetails}</p>}
             </dl>
           ) : (
@@ -92,12 +93,8 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
             <div className="flex items-center gap-2 font-bold"><CreditCard className="size-5 text-brand-600" /> Pay by card</div>
             <p className="mt-1 text-sm text-muted">Secure card payment{provider === "BML" ? " through Bank of Maldives" : ""}. No slip needed: once the bank confirms, your payment is sent for approval automatically.</p>
             {provider === "TEST" && <p className="mt-1 text-xs font-semibold text-amber-700">Test mode: only admins see this; no real money is taken.</p>}
-            <form action={startOnlinePayment} className="mt-auto flex flex-wrap items-end gap-2 pt-4">
-              <label className="min-w-0 flex-1 text-sm sm:flex-none"><span className="mb-1 block font-medium">Pay for</span>
-                <Select name="months" defaultValue="1" className="w-full sm:w-56">
-                  {choices.map((c) => <option key={c.months} value={c.months}>{monthsLabel(c.months)} — MVR {c.amount.toLocaleString()}</option>)}
-                </Select>
-              </label>
+            <form action={startOnlinePayment} className="mt-auto space-y-3 pt-4">
+              <MonthsPicker dues={dues} label="Pay for" totalLabel="You'll pay" />
               <SubmitButton variant="coral" pendingText="Starting…">Pay now</SubmitButton>
             </form>
           </Card>
@@ -113,7 +110,7 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
         <CardHeader title="Paid by bank transfer? Upload your slip" />
         <div className="p-5">
           <p className="mb-4 flex items-start gap-2 text-sm text-muted"><Upload className="mt-0.5 size-4 shrink-0" /> After transferring, upload the slip here and press Submit. The treasurer, general secretary or an administrator checks it, and your dues are updated once it is approved.</p>
-          <DuesSlipForm choices={choices} />
+          <DuesSlipForm dues={dues} />
         </div>
       </Card>
 
