@@ -10,7 +10,7 @@ import { getSettings } from "@/lib/settings";
 import { saveDuesSlip } from "@/lib/storage";
 import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
 import { sendSms } from "@/lib/sms";
-import { DUES_MONTHS } from "@/lib/constants";
+import { MAX_DUES_MONTHS, validDuesMonths } from "@/lib/constants";
 
 export type SlipState = { ok?: boolean; error?: string };
 
@@ -21,7 +21,7 @@ export async function submitDuesSlip(_: SlipState, fd: FormData): Promise<SlipSt
   const limited = await formLimit("dues-slip", 10);
   if (limited) return { error: limited };
   const months = Number(str(fd, "months"));
-  if (!(DUES_MONTHS as readonly number[]).includes(months)) return { error: "Choose how many months you paid for." };
+  if (!validDuesMonths(months)) return { error: `Enter how many months you paid for (1 to ${MAX_DUES_MONTHS}).` };
   const slip = fd.get("slip");
   if (!(slip instanceof File) || slip.size === 0) return { error: "Upload your transfer slip (a photo or PDF)." };
   const reference = str(fd, "reference").slice(0, 60) || null;
