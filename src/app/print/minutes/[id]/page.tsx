@@ -26,6 +26,7 @@ export default async function PrintMinutes({ params }: { params: Promise<{ id: s
   const e = await db.event.findUnique({ where: { id } });
   if (!e || !e.minutes) notFound();
   const m = readMinutes(e.minutesData);
+  const polls = await db.meetingPoll.findMany({ where: { eventId: id, status: "CLOSED" }, orderBy: { createdAt: "asc" } });
   const by = e.minutesById ? await db.user.findUnique({ where: { id: e.minutesById }, select: { name: true } }) : null;
   return (
     <div className="min-h-screen bg-sand-100 py-6 print:bg-white print:py-0">
@@ -47,7 +48,7 @@ export default async function PrintMinutes({ params }: { params: Promise<{ id: s
           <dt className="font-semibold">Place</dt><dd dir="auto">{e.location}</dd>
         </dl>
         <div className="mt-2">
-          {m ? <MinutesView m={m} print /> : <div dir="auto" className="mt-6 whitespace-pre-wrap break-words text-[11pt] leading-relaxed">{e.minutes}</div>}
+          {m ? <MinutesView m={m} print polls={polls} /> : <div dir="auto" className="mt-6 whitespace-pre-wrap break-words text-[11pt] leading-relaxed">{e.minutes}</div>}
         </div>
         <footer className="mt-10 border-t border-black/30 pt-2 text-[9pt] text-black/70">
           {e.minutesPublishedAt ? `Published ${formatWhen(e.minutesPublishedAt)}` : "Draft"}

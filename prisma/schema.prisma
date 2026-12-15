@@ -115,6 +115,7 @@ model Member {
   candidacies    ElectionCandidate[]
   electionVoters ElectionVoter[]
   attendances    EventAttendance[]
+  meetingVotes   MeetingPollVoter[]
   smsMessages    SmsMessage[]
 
   @@unique([affiliateId, unionMemberNo])
@@ -287,6 +288,36 @@ model Event {
 
   rsvps       EventRsvp[]
   attendances EventAttendance[]
+  polls       MeetingPoll[]
+}
+
+/** A vote taken during a meeting. Only members who joined the meeting can vote; results go into the minutes. */
+model MeetingPoll {
+  id          String    @id @default(cuid())
+  eventId     String
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  question    String
+  itemTitle   String? // the agenda item it belongs to (matched by title in the minutes)
+  options     String[]
+  counts      Int[] // votes per option, in the same order. Who chose what is never stored.
+  status      String    @default("OPEN") // OPEN | CLOSED
+  outcome     String? // PASSED | NOT_PASSED, recorded by staff after closing
+  createdById String?
+  createdAt   DateTime  @default(now())
+  closedAt    DateTime?
+
+  voters MeetingPollVoter[]
+}
+
+/** Who has voted in a meeting poll (one each), never what they chose, and no time. */
+model MeetingPollVoter {
+  id       String      @id @default(uuid())
+  pollId   String
+  poll     MeetingPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  memberId String
+  member   Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, memberId])
 }
 
 /** A named list of members (e.g. Executive committee), for inviting them to events. */

@@ -8,6 +8,7 @@ import { endedLabel, formatWhen, meetingState } from "@/lib/meetings";
 import { invitedMembersWhere } from "@/lib/event-invites";
 import { Card, Notice, PageHeader } from "@/components/ui";
 import { MinutesEditor } from "@/components/editorial/minutes-editor";
+import { MeetingPollsCard } from "@/components/editorial/meeting-polls-card";
 import { EMPTY_MINUTES, readMinutes } from "@/lib/minutes";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -19,16 +20,17 @@ const SAVED: Record<string, string> = {
   unpublished: "Minutes hidden from members again (kept as a draft).",
 };
 
-export default async function EditMinutes({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string; ended?: string }> }) {
+export default async function EditMinutes({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string; ended?: string; voteSaved?: string; voteError?: string }> }) {
   await requireAccess("minutes", "/editorial/minutes");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const e = await db.event.findUnique({ where: { id }, include: { _count: { select: { attendances: true } } } });
   if (!e) notFound();
-  const [invited, by, joins, members] = await Promise.all([
+  const [invited, by, joins, members, polls] = await Promise.all([
     db.member.count({ where: await invitedMembersWhere(e) }),
     e.minutesById ? db.user.findUnique({ where: { id: e.minutesById }, select: { name: true } }) : null,
     db.eventAttendance.findMany({ where: { eventId: id }, select: { member: { select: { id: true, fullName: true, membershipNo: true } } }, orderBy: { joinedAt: "asc" } }),
     db.member.findMany({ where: { status: { not: "RESIGNED" } }, select: { id: true, fullName: true, membershipNo: true }, orderBy: { fullName: "asc" } }),
+    db.meetingPoll.findMany({ where: { eventId: id }, include: { _count: { select: { voters: true } } }, orderBy: { createdAt: "asc" } }),
   ]);
   const person = (m: { id: string; fullName: string; membershipNo: string }) => ({ memberId: m.id, name: m.fullName, no: m.membershipNo });
   const joined = joins.map((j) => person(j.member));
@@ -39,6 +41,9 @@ export default async function EditMinutes({ params, searchParams }: { params: Pr
     items: e.agenda.map((title) => ({ title, notes: "", added: false })),
     other: e.minutes ?? "",
   };
+  // Agenda items a vote can belong to: the minutes' items, then any agenda items not in them yet.
+  const itemTitles: string[] = [];
+  for (const t of [...initial.items.map((i) => i.title), ...e.agenda]) if (t && !itemTitles.some((x) => x.toLowerCase() === t.toLowerCase())) itemTitles.push(t);
   const now = new Date();
   const ended = endedLabel(e, now);
   const live = meetingState(e, now) === "LIVE" && !ended;
@@ -72,7 +77,9 @@ export default async function EditMinutes({ params, searchParams }: { params: Pr
           : <span className="text-xs text-muted">Save the minutes to download a PDF.</span>}
       </Card>
 
-      <MinutesEditor eventId={e.id} initial={initial} agenda={e.agenda} joined={joined} published={!!e.minutesPublishedAt}
+      <MeetingPollsCard eventId={e.id} polls={polls} items={itemTitles} joined={joins.length} saved={sp.voteSaved} error={sp.voteError} />
+
+      <MinutesEditor eventId={e.id} initial={initial} polls={polls.filter((p) => p.status === "CLOSED")} agenda={e.agenda} joined={joined} published={!!e.minutesPublishedAt}
         people={members.map(person)} actions={{ draft: saveMinutesDraft, publish: publishMinutes, unpublish: unpublishMinutes }} />
       {e.minutesPublishedAt && <p className="flex items-center gap-1.5 text-sm text-muted"><Eye className="size-4" /> Members see these minutes under Events → Past meetings.</p>}
     </div>
