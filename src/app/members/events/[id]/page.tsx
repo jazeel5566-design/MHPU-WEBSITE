@@ -8,6 +8,7 @@ import { endedLabel, formatWhen } from "@/lib/meetings";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
 import { MinutesView } from "@/components/minutes-view";
 import { readMinutes } from "@/lib/minutes";
+import { AgendaList } from "@/components/members/agenda-list";
 
 export const metadata = { title: "Meeting minutes" };
 
@@ -28,6 +29,7 @@ export default async function MemberMeeting({ params }: { params: Promise<{ id: 
         {ended && <span className="inline-flex items-center gap-1.5"><Clock className="size-4" /> {ended}</span>}
         <span className="inline-flex items-center gap-1.5"><MapPin className="size-4" /> {e.location}</span>
       </div>
+      {!(e.minutesPublishedAt && sections) && <AgendaList items={e.agenda} />}
       <Card>
         <CardHeader title="Minutes" desc={e.minutesPublishedAt ? `Published ${formatWhen(e.minutesPublishedAt)}` : undefined} />
         {e.minutesPublishedAt && sections

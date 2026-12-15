@@ -9,6 +9,7 @@ import { endedLabel, meetingState, meetingWindow } from "@/lib/meetings";
 import { CheckCircle2, Clock, NotebookText, Video } from "lucide-react";
 import { eventsVisibleTo } from "@/lib/event-invites";
 import { Notice } from "@/components/ui";
+import { AgendaList } from "@/components/members/agenda-list";
 
 export const metadata = { title: "Events" };
 
@@ -57,7 +58,8 @@ export default async function MemberEvents({ searchParams }: { searchParams: Pro
             const full = !!e.capacity && e._count.rsvps >= e.capacity && !going;
             const state = meetingState(e, now);
             return (
-              <EventCard key={e.id} e={e} rsvpCount={e._count.rsvps} action={
+              <EventCard key={e.id} e={e} rsvpCount={e._count.rsvps} action={<>
+                {e.agenda.length > 0 && <div className="mb-3"><AgendaList items={e.agenda} /></div>}
                 <div className="flex flex-wrap items-center gap-2">
                 {e.meetingUrl && (state === "LIVE"
                   ? <a href={`/api/meetings/${e.id}/join`} target="_blank" rel="noopener" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700"><Video className="size-4" /> Join meeting now</a>
@@ -70,7 +72,7 @@ export default async function MemberEvents({ searchParams }: { searchParams: Pro
                     <SubmitButton size="sm" variant={going ? "outline" : "primary"} pendingText="…">{going ? "✓ Going — cancel RSVP" : "RSVP"}</SubmitButton>}
                 </form>
                 </div>
-              } />
+              </>} />
             );
           })}
         </div>
