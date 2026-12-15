@@ -6,6 +6,8 @@ import { requireActiveMember } from "@/lib/auth";
 import { memberCanSeeEvent } from "@/lib/event-invites";
 import { endedLabel, formatWhen } from "@/lib/meetings";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import { MinutesView } from "@/components/minutes-view";
+import { readMinutes } from "@/lib/minutes";
 
 export const metadata = { title: "Meeting minutes" };
 
@@ -16,6 +18,7 @@ export default async function MemberMeeting({ params }: { params: Promise<{ id: 
   const e = await db.event.findUnique({ where: { id } });
   if (!e || !e.published || !(await memberCanSeeEvent(e, member))) notFound();
   const ended = endedLabel(e);
+  const sections = readMinutes(e.minutesData);
   return (
     <div className="space-y-6">
       <Link href="/members/events?tab=past" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4 rtl:rotate-180" /> Past meetings</Link>
@@ -27,7 +30,9 @@ export default async function MemberMeeting({ params }: { params: Promise<{ id: 
       </div>
       <Card>
         <CardHeader title="Minutes" desc={e.minutesPublishedAt ? `Published ${formatWhen(e.minutesPublishedAt)}` : undefined} />
-        {e.minutesPublishedAt && e.minutes
+        {e.minutesPublishedAt && sections
+          ? <div className="px-5 pb-6"><MinutesView m={sections} /></div>
+          : e.minutesPublishedAt && e.minutes
           ? <div dir="auto" className="whitespace-pre-wrap break-words px-5 pb-6 text-[15px] leading-relaxed text-ink">{e.minutes}</div>
           : <div className="p-5"><EmptyState icon={<NotebookText className="size-8" />} title="Minutes not published yet" desc="The General Secretary will publish them here after the meeting." /></div>}
       </Card>

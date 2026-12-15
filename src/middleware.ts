@@ -22,6 +22,7 @@ const RULES: [string, string[]][] = [
   // layout, page and action checks the exact access against the database.
   ["/admin", STAFF_ROLES],
   ["/editorial", STAFF_ROLES],
+  ["/print", STAFF_ROLES], // printable pages (meeting minutes PDF)
   // Any login linked to a member record, staff included (the page checks the link).
   ["/members", PORTAL_ACCESS.members],
 ];

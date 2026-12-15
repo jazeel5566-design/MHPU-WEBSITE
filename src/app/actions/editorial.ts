@@ -15,6 +15,7 @@ import { can } from "@/lib/access";
 import { emailEventInvitation, isGroupToken } from "@/lib/event-invites";
 import { staffIdsWithAccess } from "@/lib/staff-access";
 import { fromLocalInput } from "@/lib/dates";
+import { parseAgenda } from "@/lib/minutes";
 
 export type EState = { ok?: boolean; error?: string; message?: string };
 
@@ -267,6 +268,7 @@ export async function saveEvent(_: EState, fd: FormData): Promise<EState> {
   const data = {
     title, titleDv: optStr(fd, "titleDv"),
     description: str(fd, "description"),
+    agenda: parseAgenda(String(fd.get("agenda") ?? "")),
     startsAt: fromLocalInput(startsAt) ?? new Date(NaN), endsAt: fromLocalInput(endsAt),
     location: str(fd, "location") || "TBC",
     isOnline: fd.get("isOnline") === "on",
