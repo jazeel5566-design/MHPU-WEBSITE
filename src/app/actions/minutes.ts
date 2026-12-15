@@ -5,13 +5,14 @@ import { db } from "@/lib/db";
 import { requireAccess } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str } from "@/lib/utils";
+import { MinutesSchema, cleanMinutes, hasContent, minutesText } from "@/lib/minutes";
 
 /*
  * Meeting minutes (General Secretary, or anyone given "Meeting minutes" in Staff & roles).
  * Published minutes are shown to every member invited to the meeting, whether or not they joined.
  */
 
-const MAX = 50_000;
+const MAX = 200_000; // plain-text copy
 
 /* One action per button (the pressed button's name/value isn't reliably sent with the form). */
 export async function saveMinutesDraft(fd: FormData) { await saveMinutes(fd, "draft"); }
@@ -23,14 +24,19 @@ async function saveMinutes(fd: FormData, intent: "draft" | "publish" | "unpublis
   const id = str(fd, "id");
   const e = await db.event.findUnique({ where: { id }, select: { id: true, title: true, minutesPublishedAt: true } });
   if (!e) redirect("/editorial/minutes");
-  const text = String(fd.get("minutes") ?? "").replace(/\r\n/g, "\n").trim().slice(0, MAX);
   const back = (q: string) => redirect(`/editorial/minutes/${id}?${q}`);
-  if (intent === "publish" && text.length < 10) back("error=" + encodeURIComponent("Write the minutes before publishing them."));
+  let parsed: unknown;
+  try { parsed = JSON.parse(String(fd.get("data") ?? "")); } catch { parsed = null; }
+  const r = MinutesSchema.safeParse(parsed);
+  if (!r.success) back("error=" + encodeURIComponent("The minutes couldn't be read (a section may be too long). Nothing was saved."));
+  const m = cleanMinutes(r.data!);
+  const text = minutesText(m).slice(0, MAX);
+  if (intent === "publish" && !hasContent(m)) back("error=" + encodeURIComponent("Write the minutes before publishing them: add notes to an agenda item, a decision or other notes."));
   const now = new Date();
   await db.event.update({
     where: { id },
     data: {
-      minutes: text || null, minutesUpdatedAt: now, minutesById: user.id,
+      minutes: text, minutesData: m, minutesUpdatedAt: now, minutesById: user.id,
       minutesPublishedAt: intent === "publish" ? (e.minutesPublishedAt ?? now) : intent === "unpublish" ? null : e.minutesPublishedAt,
     },
   });

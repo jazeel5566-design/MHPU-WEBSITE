@@ -270,6 +270,7 @@ model Event {
   cpdHours    Float?
   published   Boolean  @default(true)
   meetingUrl  String? // e.g. Google Meet link; only shown to signed-in members
+  agenda      String[] @default([]) // agenda items set before the meeting (the minutes start from these)
   // visibility SELECTED: only these members (and staff) see it. Groups: UNION:<affiliateId> | PROF:<profession> | ATOLL:<atoll> | REPS | GROUP:<memberGroupId>
   inviteGroups    String[]  @default([])
   inviteMemberIds String[]  @default([])
@@ -277,7 +278,8 @@ model Event {
   emailedAt       DateTime? // last time the invitation email went out
   emailedCount    Int       @default(0)
   // Meeting minutes, written by the General Secretary; members invited to the meeting can read them once published
-  minutes            String?
+  minutes            String? // plain-text copy of the minutes (older minutes are only this)
+  minutesData        Json? // the minutes in sections: attendance, agenda items, decisions, other notes (see src/lib/minutes.ts)
   minutesPublishedAt DateTime?
   minutesUpdatedAt   DateTime?
   minutesById        String?

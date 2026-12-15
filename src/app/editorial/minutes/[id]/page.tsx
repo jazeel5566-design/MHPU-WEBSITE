@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleStop, Eye, EyeOff, Save, Send } from "lucide-react";
+import { ArrowLeft, CircleStop, Eye, FileDown } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAccess } from "@/lib/auth";
 import { saveMinutesDraft, publishMinutes, unpublishMinutes, endMeetingNow } from "@/app/actions/minutes";
 import { endedLabel, formatWhen, meetingState } from "@/lib/meetings";
 import { invitedMembersWhere } from "@/lib/event-invites";
-import { Card, CardHeader, Notice, PageHeader, Textarea } from "@/components/ui";
+import { Card, Notice, PageHeader } from "@/components/ui";
+import { MinutesEditor } from "@/components/editorial/minutes-editor";
+import { EMPTY_MINUTES, readMinutes } from "@/lib/minutes";
 import { SubmitButton } from "@/components/submit-button";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +24,21 @@ export default async function EditMinutes({ params, searchParams }: { params: Pr
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const e = await db.event.findUnique({ where: { id }, include: { _count: { select: { attendances: true } } } });
   if (!e) notFound();
-  const [invited, by] = await Promise.all([
+  const [invited, by, joins, members] = await Promise.all([
     db.member.count({ where: await invitedMembersWhere(e) }),
     e.minutesById ? db.user.findUnique({ where: { id: e.minutesById }, select: { name: true } }) : null,
+    db.eventAttendance.findMany({ where: { eventId: id }, select: { member: { select: { id: true, fullName: true, membershipNo: true } } }, orderBy: { joinedAt: "asc" } }),
+    db.member.findMany({ where: { status: { not: "RESIGNED" } }, select: { id: true, fullName: true, membershipNo: true }, orderBy: { fullName: "asc" } }),
   ]);
+  const person = (m: { id: string; fullName: string; membershipNo: string }) => ({ memberId: m.id, name: m.fullName, no: m.membershipNo });
+  const joined = joins.map((j) => person(j.member));
+  // Saved minutes in sections; otherwise start from who joined online and the agenda (older plain-text minutes go into Other notes).
+  const initial = readMinutes(e.minutesData) ?? {
+    ...EMPTY_MINUTES,
+    present: joined.map((p) => ({ ...p, online: true })),
+    items: e.agenda.map((title) => ({ title, notes: "", added: false })),
+    other: e.minutes ?? "",
+  };
   const now = new Date();
   const ended = endedLabel(e, now);
   const live = meetingState(e, now) === "LIVE" && !ended;
@@ -45,22 +58,22 @@ export default async function EditMinutes({ params, searchParams }: { params: Pr
         </Card>
       )}
 
-      <Card>
-        <CardHeader title="Minutes"
-          desc={`${e.minutesPublishedAt ? `Published ${formatWhen(e.minutesPublishedAt)}` : e.minutes ? "Draft: not visible to members" : "Not written yet"}${e.minutesUpdatedAt ? ` · last saved ${formatWhen(e.minutesUpdatedAt)}${by ? ` by ${by.name}` : ""}` : ""}`}
-          action={<span className="text-sm text-muted">{invited} member{invited === 1 ? "" : "s"} invited · {e._count.attendances} joined online</span>} />
-        <form action={saveMinutesDraft} className="space-y-4 p-5">
-          <input type="hidden" name="id" value={e.id} />
-          <Textarea name="minutes" dir="auto" defaultValue={e.minutes ?? ""} rows={18} maxLength={50000}
-            placeholder={"Present: …\nApologies: …\n\n1. Opening\n2. Matters arising\n3. Decisions\n4. Next meeting"} className="font-[inherit] leading-relaxed" />
-          <p className="text-xs text-muted">Plain text. Line breaks are kept. You can write in Dhivehi or English.</p>
-          <div className="flex flex-wrap gap-2">
-            <SubmitButton formAction={saveMinutesDraft} variant="outline"><Save className="size-4" /> Save draft</SubmitButton>
-            <SubmitButton formAction={publishMinutes}><Send className="size-4" /> {e.minutesPublishedAt ? "Save & keep published" : "Publish to invited members"}</SubmitButton>
-            {e.minutesPublishedAt && <SubmitButton formAction={unpublishMinutes} variant="ghost" confirm="Hide these minutes from members?"><EyeOff className="size-4" /> Unpublish</SubmitButton>}
-          </div>
-        </form>
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <p className="text-sm">
+          <b>{e.minutesPublishedAt ? `Published ${formatWhen(e.minutesPublishedAt)}` : e.minutes ? "Draft: not visible to members" : "Not written yet"}</b>
+          {e.minutesUpdatedAt && <span className="text-muted"> · last saved {formatWhen(e.minutesUpdatedAt)}{by ? ` by ${by.name}` : ""}</span>}
+          <span className="block text-muted">{invited} member{invited === 1 ? "" : "s"} invited · {e._count.attendances} joined online</span>
+        </p>
+        {e.minutes
+          ? <div className="flex flex-col items-end gap-1">
+              <a href={`/print/minutes/${e.id}`} target="_blank" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-brand-700 hover:bg-sand-50"><FileDown className="size-4" /> Download PDF</a>
+              <span className="text-xs text-muted">Shows the last saved version</span>
+            </div>
+          : <span className="text-xs text-muted">Save the minutes to download a PDF.</span>}
       </Card>
+
+      <MinutesEditor eventId={e.id} initial={initial} agenda={e.agenda} joined={joined} published={!!e.minutesPublishedAt}
+        people={members.map(person)} actions={{ draft: saveMinutesDraft, publish: publishMinutes, unpublish: unpublishMinutes }} />
       {e.minutesPublishedAt && <p className="flex items-center gap-1.5 text-sm text-muted"><Eye className="size-4" /> Members see these minutes under Events → Past meetings.</p>}
     </div>
   );

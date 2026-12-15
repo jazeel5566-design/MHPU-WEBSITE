@@ -47,7 +47,7 @@ export function CampaignForm({ c, savedMsg }: { c: Campaign; savedMsg?: string }
   );
 }
 
-type Ev = { meetingUrl?: string | null; inviteGroups?: string[]; inviteMemberIds?: string[]; includeInactive?: boolean; emailedAt?: string | null; emailedCount?: number; id?: string; title: string; titleDv: string | null; description: string; startsAt: string; endsAt: string | null; location: string; isOnline: boolean; type: string; visibility: string; capacity: number | null; cpdHours: number | null; published: boolean };
+type Ev = { agenda?: string[]; meetingUrl?: string | null; inviteGroups?: string[]; inviteMemberIds?: string[]; includeInactive?: boolean; emailedAt?: string | null; emailedCount?: number; id?: string; title: string; titleDv: string | null; description: string; startsAt: string; endsAt: string | null; location: string; isOnline: boolean; type: string; visibility: string; capacity: number | null; cpdHours: number | null; published: boolean };
 
 export function EventForm({ e, savedMsg, options }: { e: Ev; savedMsg?: string; options: InviteOptions }) {
   const [state, action] = useActionState<EState, FormData>(saveEvent, savedMsg ? { ok: true, message: savedMsg } : {});
@@ -60,6 +60,9 @@ export function EventForm({ e, savedMsg, options }: { e: Ev; savedMsg?: string; 
         <Field label="Event title" required><Input name="title" defaultValue={e.title} required /></Field>
         <Field label="Title (ދިވެހި)"><Input name="titleDv" defaultValue={e.titleDv ?? ""} dir="rtl" className="dv-text" /></Field>
         <Field label="Description"><Textarea name="description" defaultValue={e.description} rows={6} /></Field>
+        <Field label="Agenda" hint="One item per line. The meeting minutes start from these items; more can be added at the meeting.">
+          <Textarea name="agenda" defaultValue={(e.agenda ?? []).join("\n")} rows={4} dir="auto" className="mixed-script" placeholder={"Opening\nMatters arising\nTreasurer's report"} />
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Starts" required><Input type="datetime-local" name="startsAt" defaultValue={e.startsAt} required /></Field>
           <Field label="Ends"><Input type="datetime-local" name="endsAt" defaultValue={e.endsAt ?? ""} /></Field>
