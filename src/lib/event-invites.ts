@@ -85,6 +85,7 @@ export async function emailEventInvitation(eventId: string): Promise<{ ok: boole
     `**When:** ${when(e.startsAt)}${e.endsAt ? ` – ${e.endsAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}\n**Where:** ${e.location}`,
     ...(e.meetingUrl ? [`**Join online:** ${site}/api/meetings/${e.id}/join\nSign in with your MHPU login. The link opens 15 minutes before the start.`] : []),
     ...(e.description.trim() ? [e.description.trim().slice(0, 1500)] : []),
+    ...(e.agenda.length ? [`**Agenda:**\n${e.agenda.map((a, i) => `${i + 1}. ${a}`).join("\n")}`] : []),
     `See your events and RSVP in the member portal: ${site}/members/events`,
     "Maldives Health Professionals Union (MHPU)",
   ];
