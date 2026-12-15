@@ -6,8 +6,9 @@ import { requireAccess, requireActiveMember } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { str } from "@/lib/utils";
 import { parseChoices } from "@/lib/meeting-polls";
+import { canVoteInMeeting } from "@/lib/meeting-voters";
 
-/* Staff (Meeting minutes access) run votes from the minutes page; members who joined the meeting vote. */
+/* Staff (Meeting minutes access) run votes from the minutes page; members at the meeting vote (see src/lib/meeting-voters.ts). */
 
 const back = (eventId: string, q: string) => redirect(`/editorial/minutes/${eventId}?${q}#votes`);
 const err = (eventId: string, m: string) => back(eventId, "voteError=" + encodeURIComponent(m));
@@ -66,7 +67,7 @@ export async function deleteMeetingPoll(fd: FormData) {
   back(p.eventId, "voteSaved=deleted");
 }
 
-/** A member's vote: only if they joined this meeting, the vote is open, and they haven't voted. */
+/** A member's vote: only if they are at this meeting (joined online or marked present), the vote is open, and they haven't voted. */
 export async function castMeetingVote(fd: FormData) {
   const { member } = await requireActiveMember();
   const id = str(fd, "pollId");
@@ -74,8 +75,7 @@ export async function castMeetingVote(fd: FormData) {
   const p = await db.meetingPoll.findUnique({ where: { id }, select: { eventId: true, status: true, options: true } });
   if (!p) redirect("/members/events");
   const page = `/members/events/${p.eventId}/votes`;
-  const joined = await db.eventAttendance.findUnique({ where: { eventId_memberId: { eventId: p.eventId, memberId: member.id } }, select: { id: true } });
-  if (!joined) redirect(page);
+  if (!(await canVoteInMeeting(p.eventId, member.id))) redirect(page);
   if (p.status !== "OPEN") redirect(`${page}?error=closed`);
   if (!Number.isInteger(choice) || choice < 0 || choice >= p.options.length) redirect(`${page}?error=choice`);
   try {

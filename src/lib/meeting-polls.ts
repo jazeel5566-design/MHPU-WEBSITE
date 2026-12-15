@@ -1,4 +1,4 @@
-import type { Minutes } from "@/lib/minutes";
+import { readMinutes, type Minutes } from "@/lib/minutes";
 
 /*
  * Votes taken during a meeting (MeetingPoll). Only members who joined the meeting through the website
@@ -41,4 +41,10 @@ export function parseChoices(raw: string): string[] | null {
   if (!list.length) return DEFAULT_CHOICES;
   if (list.length < 2 || list.length > MAX_CHOICES) return null;
   return list;
+}
+
+/** Members marked present in the saved minutes (people who came in person are added there by staff). */
+export function presentMemberIds(minutesData: unknown): string[] {
+  const m = readMinutes(minutesData);
+  return m ? m.present.map((p) => p.memberId).filter((x): x is string => !!x) : [];
 }
