@@ -6,7 +6,7 @@ import { EventCard } from "@/components/public/cards";
 import { PageHeader, EmptyState } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { endedLabel, meetingState, meetingWindow } from "@/lib/meetings";
-import { CheckCircle2, Clock, NotebookText, Video } from "lucide-react";
+import { CheckCircle2, Clock, NotebookText, Video, Vote } from "lucide-react";
 import { eventsVisibleTo } from "@/lib/event-invites";
 import { Notice } from "@/components/ui";
 import { AgendaList } from "@/components/members/agenda-list";
@@ -24,7 +24,7 @@ export default async function MemberEvents({ searchParams }: { searchParams: Pro
   const visible = await eventsVisibleTo(member);
   const all = await db.event.findMany({
     where: { published: true, startsAt: past ? { gte: new Date(now.getTime() - PAST_DAYS * 864e5), lte: now } : { gte: new Date(now.getTime() - 864e5) }, ...visible },
-    include: { _count: { select: { rsvps: true } }, rsvps: { where: { memberId: member.id }, select: { id: true } }, attendances: { where: { memberId: member.id }, select: { id: true } } },
+    include: { _count: { select: { rsvps: true, polls: true } }, polls: { where: { status: "OPEN" }, select: { id: true } }, rsvps: { where: { memberId: member.id }, select: { id: true } }, attendances: { where: { memberId: member.id }, select: { id: true } } },
     orderBy: { startsAt: past ? "desc" : "asc" },
   });
   // Upcoming = not over yet; Past = over (ended, or its join window closed).
@@ -47,6 +47,7 @@ export default async function MemberEvents({ searchParams }: { searchParams: Pro
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1.5 text-xs font-semibold text-muted"><Clock className="size-3.5" /> {endedLabel(e, now)}</span>
                     {e.attendances.length > 0 && <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="size-3.5" /> You joined</span>}
+                    {e.attendances.length > 0 && e._count.polls > 0 && <Link href={`/members/events/${e.id}/votes`} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-brand-700 hover:bg-sand-50"><Vote className="size-4" /> Votes</Link>}
                     {e.minutesPublishedAt
                       ? <Link href={`/members/events/${e.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-700 px-3 text-sm font-semibold text-white hover:bg-brand-800"><NotebookText className="size-4" /> Read minutes</Link>
                       : <span className="text-xs text-muted">Minutes not published yet</span>}
@@ -66,6 +67,11 @@ export default async function MemberEvents({ searchParams }: { searchParams: Pro
                   : state === "SOON"
                     ? <span className="inline-flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1.5 text-xs font-semibold text-muted"><Video className="size-3.5" /> Online · join opens {meetingWindow(e).opens.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
                     : null)}
+                {e.attendances.length > 0 && (e.polls.length > 0 || state === "LIVE") && (
+                  <Link href={`/members/events/${e.id}/votes`} className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ${e.polls.length ? "bg-coral-600 text-white hover:bg-coral-700" : "border border-line text-brand-700 hover:bg-sand-50"}`}>
+                    <Vote className="size-4" /> {e.polls.length ? `Vote now (${e.polls.length} open)` : "Meeting votes"}
+                  </Link>
+                )}
                 <form action={toggleRsvp}>
                   <input type="hidden" name="eventId" value={e.id} />
                   {full ? <span className="text-sm font-semibold text-muted">Fully booked</span> :

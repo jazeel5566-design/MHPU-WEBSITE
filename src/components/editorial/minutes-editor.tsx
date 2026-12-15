@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Save, Send, EyeOff, Trash2, UserPlus, X } from "lucide-react";
 import type { Minutes } from "@/lib/minutes";
-import { Card, CardHeader, Field, Input, Select, Textarea } from "@/components/ui";
+import { pollSummary, pollsByItem, type PollResult } from "@/lib/meeting-polls";
+import { Card, CardHeader, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
 type Person = { memberId: string; name: string; no: string };
@@ -14,13 +15,14 @@ type Props = {
   joined: Person[]; // joined online through the website
   people: Person[]; // invited members, for adding people who came in person
   published: boolean;
+  polls?: PollResult[]; // closed votes, shown under their agenda item
   actions: { draft: (fd: FormData) => Promise<void>; publish: (fd: FormData) => Promise<void>; unpublish: (fd: FormData) => Promise<void> };
 };
 
 const small = "inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-brand-700 hover:bg-sand-50";
 const icon = "inline-flex size-8 items-center justify-center rounded-full text-muted hover:bg-sand-100 hover:text-ink disabled:opacity-30";
 
-export function MinutesEditor({ eventId, initial, agenda, joined, people, published, actions }: Props) {
+export function MinutesEditor({ eventId, initial, agenda, joined, people, published, polls = [], actions }: Props) {
   const [m, setM] = useState<Minutes>(initial);
   const [q, setQ] = useState("");
   const saving = useRef(false);
@@ -32,6 +34,7 @@ export function MinutesEditor({ eventId, initial, agenda, joined, people, publis
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [json]);
+  const votes = pollsByItem(m, polls);
   const set = <K extends keyof Minutes>(k: K, v: Minutes[K]) => setM((x) => ({ ...x, [k]: v }));
 
   const presentIds = useMemo(() => new Set(m.present.map((p) => p.memberId).filter(Boolean)), [m.present]);
@@ -129,6 +132,7 @@ export function MinutesEditor({ eventId, initial, agenda, joined, people, publis
                     {it.added && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">Added at the meeting</span>}
                   </div>
                   <Textarea aria-label={`Item ${i + 1} notes`} value={it.notes} onChange={(e) => setItem(i, { notes: e.target.value })} rows={4} maxLength={20000} dir="auto" placeholder="What was discussed" className="leading-relaxed" />
+                  {(votes.byItem.get(i) ?? []).map((p) => <p key={p.id} dir="auto" className="rounded-lg bg-sand-50 px-3 py-2 text-sm"><b>Vote:</b> {p.question} · {pollSummary(p)}</p>)}
                 </div>
                 <div className="flex shrink-0 flex-col">
                   <button type="button" className={icon} aria-label="Move up" disabled={i === 0} onClick={() => moveItem(i, -1)}><ArrowUp className="size-4" /></button>
@@ -141,6 +145,10 @@ export function MinutesEditor({ eventId, initial, agenda, joined, people, publis
           <button type="button" className={small} onClick={() => set("items", [...m.items, { title: "", notes: "", added: true }])}><Plus className="size-4" /> Add item</button>
         </div>
       </Card>
+
+      {votes.other.length > 0 && (
+        <Notice tone="amber">Votes not matched to an agenda item (they show under “Votes” in the minutes): {votes.other.map((p) => p.question).join("; ")}. A vote is matched by the item&apos;s title.</Notice>
+      )}
 
       {/* ── Decisions ────────────────────────── */}
       <Card>
