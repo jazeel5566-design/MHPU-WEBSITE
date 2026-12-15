@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { endedLabel, meetingState, meetingWindow } from "@/lib/meetings";
 import { CheckCircle2, Clock, NotebookText, Video, Vote } from "lucide-react";
 import { eventsVisibleTo } from "@/lib/event-invites";
+import { presentMemberIds } from "@/lib/meeting-polls";
 import { Notice } from "@/components/ui";
 import { AgendaList } from "@/components/members/agenda-list";
 
@@ -29,6 +30,8 @@ export default async function MemberEvents({ searchParams }: { searchParams: Pro
   });
   // Upcoming = not over yet; Past = over (ended, or its join window closed).
   const events = all.filter((e) => (endedLabel(e, now) ? past : !past));
+  // At the meeting: joined online, or marked present in the minutes (in person).
+  const atMeeting = (e: (typeof all)[number]) => e.attendances.length > 0 || presentMemberIds(e.minutesData).includes(member.id);
   const tab = (on: boolean) => `rounded-full px-4 py-1.5 text-sm font-semibold ${on ? "bg-brand-700 text-white" : "text-ink hover:bg-sand-100"}`;
   return (
     <div>
@@ -47,7 +50,7 @@ export default async function MemberEvents({ searchParams }: { searchParams: Pro
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1.5 text-xs font-semibold text-muted"><Clock className="size-3.5" /> {endedLabel(e, now)}</span>
                     {e.attendances.length > 0 && <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="size-3.5" /> You joined</span>}
-                    {e.attendances.length > 0 && e._count.polls > 0 && <Link href={`/members/events/${e.id}/votes`} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-brand-700 hover:bg-sand-50"><Vote className="size-4" /> Votes</Link>}
+                    {atMeeting(e) && e._count.polls > 0 && <Link href={`/members/events/${e.id}/votes`} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-brand-700 hover:bg-sand-50"><Vote className="size-4" /> Votes</Link>}
                     {e.minutesPublishedAt
                       ? <Link href={`/members/events/${e.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-700 px-3 text-sm font-semibold text-white hover:bg-brand-800"><NotebookText className="size-4" /> Read minutes</Link>
                       : <span className="text-xs text-muted">Minutes not published yet</span>}
@@ -67,7 +70,7 @@ export default async function MemberEvents({ searchParams }: { searchParams: Pro
                   : state === "SOON"
                     ? <span className="inline-flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1.5 text-xs font-semibold text-muted"><Video className="size-3.5" /> Online · join opens {meetingWindow(e).opens.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
                     : null)}
-                {e.attendances.length > 0 && (e.polls.length > 0 || state === "LIVE") && (
+                {atMeeting(e) && (e.polls.length > 0 || state === "LIVE") && (
                   <Link href={`/members/events/${e.id}/votes`} className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ${e.polls.length ? "bg-coral-600 text-white hover:bg-coral-700" : "border border-line text-brand-700 hover:bg-sand-50"}`}>
                     <Vote className="size-4" /> {e.polls.length ? `Vote now (${e.polls.length} open)` : "Meeting votes"}
                   </Link>

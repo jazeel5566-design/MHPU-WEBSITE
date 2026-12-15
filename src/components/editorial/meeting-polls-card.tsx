@@ -8,20 +8,21 @@ import { SubmitButton } from "@/components/submit-button";
 type Poll = { id: string; question: string; itemTitle: string | null; options: string[]; counts: number[]; status: string; outcome: string | null; _count: { voters: number } };
 
 const SAVED: Record<string, string> = {
-  opened: "Vote opened. Members who joined the meeting can vote now in their portal (Events → Meeting votes).",
+  opened: "Vote opened. Members at the meeting can vote now in their portal (Events → Vote now).",
   closed: "Vote closed. The results are below and in the minutes under the agenda item.",
   outcome: "Outcome recorded.",
   deleted: "Vote deleted.",
 };
 
 /** Staff: run votes during a meeting. Counts stay hidden until the vote is closed. */
-export function MeetingPollsCard({ eventId, polls, items, joined, saved, error }: { eventId: string; polls: Poll[]; items: string[]; joined: number; saved?: string; error?: string }) {
+export function MeetingPollsCard({ eventId, polls, items, joined, inPerson, saved, error }: { eventId: string; polls: Poll[]; items: string[]; joined: number; inPerson: number; saved?: string; error?: string }) {
+  const voters = joined + inPerson;
   const open = polls.some((p) => p.status === "OPEN");
   return (
     <Card id="votes" className="mixed-script scroll-mt-24">
       {open && <AutoRefresh seconds={5} />}
       <CardHeader title={<span className="inline-flex items-center gap-2"><Vote className="size-5 text-brand-700" /> Votes</span>}
-        desc={`Only members who joined the meeting through the website can vote (${joined} so far). Each member votes once; MHPU records that they voted, never what they chose. Closed votes are added to the minutes under their agenda item.`} />
+        desc={<>Members at the meeting can vote: {joined} joined online{inPerson ? `, ${inPerson} more in the saved attendance` : ""}. To let people in the room vote, add them under <b>1. Attendance</b> below and press <b>Save draft</b>; they vote on their phones in the portal. Each member votes once; MHPU records that they voted, never what they chose. Closed votes are added to the minutes under their agenda item.</>} />
       <div className="space-y-4 p-5">
         {error && <Notice tone="red">{error}</Notice>}
         {saved && SAVED[saved] && <Notice>{SAVED[saved]}</Notice>}
@@ -38,7 +39,7 @@ export function MeetingPollsCard({ eventId, polls, items, joined, saved, error }
               <p dir="auto" className="mt-2 font-semibold">{p.question}</p>
               {p.status === "OPEN" ? (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm"><b className="text-lg">{p._count.voters}</b> of {joined} voted <span className="text-muted">· choices: {p.options.join(" / ")} · results show when you close the vote</span></p>
+                  <p className="text-sm"><b className="text-lg">{p._count.voters}</b> of {voters} voted <span className="text-muted">· choices: {p.options.join(" / ")} · results show when you close the vote</span></p>
                   <form action={closeMeetingPoll}><input type="hidden" name="id" value={p.id} />
                     <SubmitButton size="sm" confirm="Close this vote? Members can't vote after this."><CircleStop className="size-4" /> Close vote &amp; show results</SubmitButton></form>
                 </div>
@@ -89,7 +90,7 @@ export function MeetingPollsCard({ eventId, polls, items, joined, saved, error }
                 <Textarea name="choices" rows={3} dir="auto" placeholder={"For\nAgainst\nAbstain"} />
               </Field>
             </div>
-            <SubmitButton confirm="Open this vote now? Members who joined the meeting can vote straight away."><Vote className="size-4" /> Open vote</SubmitButton>
+            <SubmitButton confirm="Open this vote now? Members at the meeting can vote straight away."><Vote className="size-4" /> Open vote</SubmitButton>
           </form>
         </details>
       </div>

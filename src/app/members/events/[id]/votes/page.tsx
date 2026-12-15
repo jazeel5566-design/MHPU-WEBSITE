@@ -6,6 +6,7 @@ import { requireActiveMember } from "@/lib/auth";
 import { memberCanSeeEvent } from "@/lib/event-invites";
 import { OUTCOME_LABEL, total } from "@/lib/meeting-polls";
 import { castMeetingVote } from "@/app/actions/meeting-polls";
+import { canVoteInMeeting } from "@/lib/meeting-voters";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Badge, Card, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -19,20 +20,20 @@ const ERRORS: Record<string, string> = {
   busy: "Many members voted at the same moment. Please press Vote again.",
 };
 
-/** Votes during a meeting, for members who joined it through the website. Refreshes itself. */
+/** Votes during a meeting, for members at it (joined online, or marked present by staff). Refreshes itself. */
 export default async function MeetingVotes({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; voted?: string }> }) {
   const { member } = await requireActiveMember();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const e = await db.event.findUnique({ where: { id } });
   if (!e || !e.published || !(await memberCanSeeEvent(e, member))) notFound();
-  const joined = await db.eventAttendance.findUnique({ where: { eventId_memberId: { eventId: id, memberId: member.id } }, select: { id: true } });
+  const joined = await canVoteInMeeting(id, member.id);
   const back = <Link href="/members/events" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4 rtl:rotate-180" /> Events</Link>;
   if (!joined) {
     return (
       <div className="space-y-6">
         {back}
         <PageHeader title={`Votes: ${e.title}`} />
-        <EmptyState icon={<Lock className="size-8" />} title="Only for members who joined the meeting" desc="Votes during a meeting are open to members who joined it with the “Join meeting” button in the portal or the invitation email." />
+        <EmptyState icon={<Lock className="size-8" />} title="Only for members at the meeting" desc="Votes are open to members who joined online with the “Join meeting” button, and to members at the meeting in person once the General Secretary has added them to the attendance. If you are in the room, ask to be added, then reload this page." />
       </div>
     );
   }

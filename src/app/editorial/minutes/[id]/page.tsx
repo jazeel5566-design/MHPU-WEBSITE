@@ -10,6 +10,7 @@ import { Card, Notice, PageHeader } from "@/components/ui";
 import { MinutesEditor } from "@/components/editorial/minutes-editor";
 import { MeetingPollsCard } from "@/components/editorial/meeting-polls-card";
 import { EMPTY_MINUTES, readMinutes } from "@/lib/minutes";
+import { presentMemberIds } from "@/lib/meeting-polls";
 import { SubmitButton } from "@/components/submit-button";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,8 @@ export default async function EditMinutes({ params, searchParams }: { params: Pr
   ]);
   const person = (m: { id: string; fullName: string; membershipNo: string }) => ({ memberId: m.id, name: m.fullName, no: m.membershipNo });
   const joined = joins.map((j) => person(j.member));
+  const joinedIds = new Set(joined.map((j) => j.memberId));
+  const inPerson = presentMemberIds(e.minutesData).filter((x) => !joinedIds.has(x)).length; // marked present in the saved minutes
   // Saved minutes in sections; otherwise start from who joined online and the agenda (older plain-text minutes go into Other notes).
   const initial = readMinutes(e.minutesData) ?? {
     ...EMPTY_MINUTES,
@@ -77,7 +80,7 @@ export default async function EditMinutes({ params, searchParams }: { params: Pr
           : <span className="text-xs text-muted">Save the minutes to download a PDF.</span>}
       </Card>
 
-      <MeetingPollsCard eventId={e.id} polls={polls} items={itemTitles} joined={joins.length} saved={sp.voteSaved} error={sp.voteError} />
+      <MeetingPollsCard eventId={e.id} polls={polls} items={itemTitles} joined={joins.length} inPerson={inPerson} saved={sp.voteSaved} error={sp.voteError} />
 
       <MinutesEditor eventId={e.id} initial={initial} polls={polls.filter((p) => p.status === "CLOSED")} agenda={e.agenda} joined={joined} published={!!e.minutesPublishedAt}
         people={members.map(person)} actions={{ draft: saveMinutesDraft, publish: publishMinutes, unpublish: unpublishMinutes }} />
