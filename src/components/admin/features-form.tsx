@@ -56,7 +56,7 @@ export function FeaturesForm({ groups, disabled }: { groups: FeatureGroup[]; dis
       })}
 
       <div className="sticky bottom-4 flex items-center justify-between gap-3 rounded-2xl border border-line bg-white/95 p-4 shadow-lg backdrop-blur">
-        <span className="text-sm text-muted">{off.size === 0 ? "Everything is on." : `${off.size} switched off.`} Changes apply within a few seconds of saving.</span>
+        <span className="text-sm text-muted">{off.size === 0 ? "Everything is on." : `${off.size} switched off.`} Changes apply across the site within about a minute of saving.</span>
         <SubmitButton>Save changes</SubmitButton>
       </div>
     </form>
