@@ -26,6 +26,10 @@ model User {
   lastLoginAt  DateTime?
   sessionVersion Int     @default(0) // bump to sign out all of this user's sessions
   mustChangePassword Boolean @default(false) // signed in with a temporary password: choose a new one before going on
+  // "Forgot password": a new temporary password emailed to the member. The old password keeps working
+  // until this one is used (so a stranger asking for it can't lock anyone out); it expires after 24 hours.
+  resetPasswordHash    String?
+  resetPasswordExpires DateTime?
   // Two-factor sign-in (staff). Secret is encrypted (lib/two-factor.ts); enabled once confirmed with a code.
   totpSecret     String?
   totpEnabledAt  DateTime?

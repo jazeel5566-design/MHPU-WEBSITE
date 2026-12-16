@@ -1,7 +1,7 @@
 "use server";
 import bcrypt from "bcryptjs";
 import { addExtraProfession } from "@/lib/professions";
-import { randomBytes } from "node:crypto";
+import { tempPassword } from "@/lib/passwords";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -23,12 +23,6 @@ import { fromLocalInput } from "@/lib/dates";
 
 export type AState = { ok?: boolean; error?: string; message?: string; tempPassword?: string };
 
-function tempPassword() {
-  // Readable, no ambiguous characters
-  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
-  const b = randomBytes(10);
-  return Array.from(b, (x) => chars[x % chars.length]).join("").replace(/(.{5})/, "$1-");
-}
 
 /** Next number in MHPU's sequence: MHPU-0001, MHPU-0002, … */
 async function nextMembershipNo() {
@@ -253,7 +247,7 @@ export async function resetPassword(_: AState, fd: FormData): Promise<AState> {
   const u = await db.user.findUnique({ where: { id: userId } });
   if (!u) return { error: "No login account." };
   const pw = tempPassword();
-  await db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(pw, 10), sessionVersion: { increment: 1 }, mustChangePassword: true } });
+  await db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(pw, 10), sessionVersion: { increment: 1 }, mustChangePassword: true, resetPasswordHash: null, resetPasswordExpires: null } });
   await audit(admin.id, "password_reset", "User", userId);
   return { ok: true, message: "Temporary password created. Share it securely:", tempPassword: `${u.email} / ${pw}` };
 }

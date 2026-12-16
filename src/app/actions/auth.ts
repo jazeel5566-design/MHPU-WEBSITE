@@ -38,7 +38,11 @@ export async function login(_: LoginState, fd: FormData): Promise<LoginState> {
     user = m?.user ?? null;
   }
   // Always run bcrypt so response time doesn't reveal whether the account exists.
-  const ok = (await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH)) && !!user && user.active;
+  const mainOk = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+  // Or the new password emailed by "Forgot password" (until it expires).
+  const viaReset = !mainOk && !!user?.resetPasswordHash && !!user.resetPasswordExpires && user.resetPasswordExpires > new Date()
+    && (await bcrypt.compare(password, user.resetPasswordHash));
+  const ok = (mainOk || viaReset) && !!user && user.active;
   if (!ok || !user) {
     await Promise.all([hit(acctKey, 5, 15 * 60), hit(ipKey, 30, 15 * 60)]);
     if (user) await audit(user.id, "login_failed", "User", user.id, ip);
@@ -46,6 +50,14 @@ export async function login(_: LoginState, fd: FormData): Promise<LoginState> {
   }
 
   await clearLimit(acctKey);
+  if (viaReset) {
+    // The emailed password becomes the password; they choose their own next (new-password page).
+    user = await db.user.update({ where: { id: user.id }, data: { passwordHash: user.resetPasswordHash!, resetPasswordHash: null, resetPasswordExpires: null, mustChangePassword: true, sessionVersion: { increment: 1 } } });
+    await audit(user.id, "password_reset_used", "User", user.id, ip);
+  } else if (user.resetPasswordHash) {
+    // They remembered their password: the emailed one stops working.
+    user = await db.user.update({ where: { id: user.id }, data: { resetPasswordHash: null, resetPasswordExpires: null } });
+  }
 
   // Staff: second step (code from the authenticator app), unless this computer was remembered.
   if (isStaffRole(user.role)) {
@@ -94,7 +106,7 @@ export async function changeOwnPassword(_: PwState, fd: FormData): Promise<PwSta
   if (next !== str(fd, "confirm")) return { error: "New passwords don't match." };
   if (!(await bcrypt.compare(current, user.passwordHash))) return { error: "Current password is incorrect." };
   // New password → sign out every other device, keep this one signed in.
-  const updated = await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 12), sessionVersion: { increment: 1 }, mustChangePassword: false } });
+  const updated = await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 12), sessionVersion: { increment: 1 }, mustChangePassword: false, resetPasswordHash: null, resetPasswordExpires: null } });
   await createSession(updated);
   await audit(user.id, "change_password", "User", user.id);
   return { ok: true };
@@ -113,8 +125,61 @@ export async function setNewPassword(_: PwState, fd: FormData): Promise<PwState>
   if (pw !== str(fd, "confirm")) return { error: "The two passwords don't match." };
   if (await bcrypt.compare(pw, user.passwordHash)) return { error: "Choose a password different from the temporary one." };
   // Sign out every other device, keep this one signed in.
-  const updated = await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(pw, 12), mustChangePassword: false, sessionVersion: { increment: 1 } } });
+  const updated = await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(pw, 12), mustChangePassword: false, sessionVersion: { increment: 1 }, resetPasswordHash: null, resetPasswordExpires: null } });
   await createSession(updated);
   await audit(user.id, "change_password", "User", user.id, "replaced temporary password");
   redirect(next);
+}
+
+// ─── Forgot password ────────────────────────────────────────────────
+
+export type ForgotState = { done?: boolean; error?: string };
+
+/**
+ * Email a new temporary password to the address on the account. The same answer is shown whether
+ * or not the account exists. The old password keeps working until the new one is used.
+ */
+export async function requestPasswordReset(_: ForgotState, fd: FormData): Promise<ForgotState> {
+  const identifier = str(fd, "email").toLowerCase().slice(0, 200);
+  if (!identifier) return { error: "Enter your email address or membership number." };
+  if (str(fd, "company_website")) return { done: true }; // bot trap
+  const ip = await clientIp();
+  const net = await hit(`forgot:ip:${ip}`, 5, 60 * 60);
+  if (!net.ok) return { error: `Too many requests from your connection. Please try again in ${net.retryAfterMin} minutes.` };
+
+  let user = await db.user.findUnique({ where: { email: identifier }, include: { member: { select: { email: true, fullName: true } } } });
+  if (!user) {
+    const m = await db.member.findUnique({ where: { membershipNo: identifier.toUpperCase() }, select: { user: { include: { member: { select: { email: true, fullName: true } } } } } });
+    user = m?.user ?? null;
+  }
+  if (!user || !user.active) return { done: true };
+  // Three emails an hour per account at most, so nobody can flood a member's inbox.
+  const acct = await hit(`forgot:acct:${user.id}`, 3, 60 * 60);
+  if (!acct.ok) return { done: true };
+
+  const { realEmail } = await import("@/lib/event-invites");
+  const to = realEmail(user.email) ? user.email : realEmail(user.member?.email) ? user.member!.email! : null;
+  if (!to) { await audit(user.id, "password_reset_no_email", "User", user.id, ip); return { done: true }; }
+
+  const { tempPassword, RESET_HOURS } = await import("@/lib/passwords");
+  const { sendEmail } = await import("@/lib/email");
+  const { siteUrl } = await import("@/lib/security");
+  const pw = tempPassword();
+  await db.user.update({ where: { id: user.id }, data: { resetPasswordHash: await bcrypt.hash(pw, 10), resetPasswordExpires: new Date(Date.now() + RESET_HOURS * 3600 * 1000) } });
+  const name = (user.member?.fullName ?? user.name).split(" ")[0];
+  const site = await siteUrl();
+  const r = await sendEmail({
+    to: to.trim(), name: user.member?.fullName ?? user.name, tag: "password-reset",
+    subject: "Your new MHPU password",
+    paragraphs: [
+      `Dear ${name},`,
+      "You (or someone using your email or membership number) asked for a new password for the MHPU website.",
+      `**New password:** ${pw}\n**Sign in at:** ${site}/login\nSign in with your email or membership number and this password. You will then choose your own password.`,
+      `This password works for ${RESET_HOURS} hours. Your old password still works until you use the new one.`,
+      "If you didn't ask for this, you can ignore this email. Nothing has changed on your account.",
+      "Maldives Health Professionals Union (MHPU)",
+    ],
+  });
+  await audit(user.id, r.ok ? "password_reset_emailed" : "password_reset_email_failed", "User", user.id, r.ok ? ip : `${ip} · ${r.error}`);
+  return { done: true };
 }
