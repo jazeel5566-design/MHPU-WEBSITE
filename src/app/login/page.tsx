@@ -33,7 +33,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             {sp.nomember && <Notice tone="amber">{T("This account isn't linked to a membership record. Please contact the membership office.")}</Notice>}
           </div>
           <div className="mt-6"><LoginForm next={safePath(sp.next, "")} /></div>
-          <p className="mt-6 text-center text-sm text-muted">{T("Forgot your password? Call the help line or email the membership office.")}</p>
+          <p className="mt-6 text-center text-sm"><Link href="/login/forgot" className="font-semibold text-brand-700 hover:underline">{T("Forgot your password?")}</Link></p>
           <p className="mt-2 text-center text-sm">{T("Not a member?")} <Link href="/join" className="font-semibold text-coral-600 hover:underline">{T("Join MHPU")}</Link></p>
           {process.env.NODE_ENV !== "production" && (
             <div className="mt-8 rounded-xl border border-dashed border-line bg-sand-50 p-4 text-xs text-muted">
