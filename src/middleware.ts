@@ -53,6 +53,14 @@ function csp(nonce: string) {
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
 
+  // The live site also answers on Vercel's own addresses (mhpu-website.vercel.app and each
+  // deployment's address). Send visitors to mhpu.org so there is one address for search engines,
+  // links and sign-in cookies. /api/ is left alone so the daily job and payment callbacks still work.
+  const host = (req.headers.get("host") ?? "").toLowerCase();
+  if (process.env.VERCEL_ENV === "production" && host.endsWith(".vercel.app") && !path.startsWith("/api/")) {
+    return NextResponse.redirect(new URL(path + req.nextUrl.search, "https://mhpu.org"), 308);
+  }
+
   // Portal access gate (pages and actions re-check roles against the database).
   const rule = RULES.find(([prefix]) => path === prefix || path.startsWith(prefix + "/"));
   if (rule) {
