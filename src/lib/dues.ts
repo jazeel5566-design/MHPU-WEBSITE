@@ -47,3 +47,22 @@ export function joiningFee(s: Pick<Settings, "registrationFee" | "monthlyDues" |
   const dues = months * (Number(s.monthlyDues) || 100);
   return { registration, months, dues, total: registration + dues };
 }
+
+/** Statuses that pay dues (suspended and resigned members owe nothing new). */
+export const PAYING_STATUSES = ["ACTIVE", "INACTIVE", "LAPSED"];
+
+/**
+ * Dues a member owes today: whole months overdue × monthly dues (the same estimate as the finance
+ * report's arrears). Nothing until collection has started; students and non-paying statuses owe nothing.
+ */
+export function duesOwed(
+  m: { duesPaidUntil: Date | null; joinedAt: Date; status: string; profession: string },
+  c: DuesCollection, monthly: number, now = new Date(),
+): { months: number; amount: number; exempt: boolean } {
+  const exempt = m.profession === "Student";
+  if (exempt || !collecting(c, now) || !PAYING_STATUSES.includes(m.status)) return { months: 0, amount: 0, exempt };
+  const from = m.duesPaidUntil ?? owedFrom(m.joinedAt, c.start);
+  if (from >= now) return { months: 0, amount: 0, exempt };
+  const months = Math.max(1, Math.ceil((now.getTime() - from.getTime()) / (30.44 * 864e5)));
+  return { months, amount: months * monthly, exempt };
+}

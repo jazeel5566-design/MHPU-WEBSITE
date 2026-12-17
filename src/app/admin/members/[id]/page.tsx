@@ -22,7 +22,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
   const { id } = await params;
   const { error } = await searchParams;
   const [m, affiliates, s] = await Promise.all([
-    db.member.findUnique({ where: { id }, include: { user: { select: { id: true, email: true, lastLoginAt: true, title: true, role: true } }, payments: { orderBy: { paidAt: "desc" }, take: 12 }, cases: { orderBy: { createdAt: "desc" } } } }),
+    db.member.findUnique({ where: { id }, include: { organiser: { select: { id: true, fullName: true } }, _count: { select: { organisedMembers: true } }, user: { select: { id: true, email: true, lastLoginAt: true, title: true, role: true } }, payments: { orderBy: { paidAt: "desc" }, take: 12 }, cases: { orderBy: { createdAt: "desc" } } } }),
     db.affiliate.findMany({ select: { id: true, name: true } }),
     getSettings(),
   ]);
@@ -67,6 +67,12 @@ export default async function MemberDetail({ params, searchParams }: { params: P
           </Card>
         </div>
         <div className="space-y-6">
+          {(m.organiser || m.isOrganiser) && (
+            <Card className="p-5 text-sm">
+              {m.isOrganiser && <p><span className="font-semibold">Organiser</span> for {m._count.organisedMembers} member{m._count.organisedMembers === 1 ? "" : "s"}. <Link href={`/admin/members/organisers#o-${m.id}`} className="font-semibold text-brand-700">See them</Link></p>}
+              {m.organiser && <p className={m.isOrganiser ? "mt-2" : ""}>Organiser: <Link href={`/admin/members/${m.organiser.id}`} className="font-semibold text-brand-700">{m.organiser.fullName}</Link> · <Link href={`/admin/members/organisers#o-${m.organiser.id}`} className="text-brand-700">change</Link></p>}
+            </Card>
+          )}
           <Card>
             <CardHeader title="Contact & identity" />
             <dl className="divide-y divide-line text-sm">
