@@ -103,6 +103,11 @@ model Member {
   needsReview    Boolean   @default(false) // details missing or possibly duplicated — a staff member checks and corrects them
   reviewNote     String? // what to check
   unionMemberNo  String? // number issued by the workplace union, e.g. IGMH-SU-0001 (a new one whenever the union changes)
+  // Organisers: members who follow up a list of assigned members (status, dues owed, phone). Each member has at most one organiser.
+  isOrganiser    Boolean   @default(false)
+  organiserId    String?
+  organiser      Member?   @relation("Organiser", fields: [organiserId], references: [id], onDelete: SetNull)
+  organisedMembers Member[] @relation("Organiser")
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -123,6 +128,7 @@ model Member {
   smsMessages    SmsMessage[]
 
   @@unique([affiliateId, unionMemberNo])
+  @@index([organiserId])
   duesSubmissions DuesSubmission[]
 }
 

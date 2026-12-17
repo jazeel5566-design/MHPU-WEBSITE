@@ -1,4 +1,4 @@
-import { LayoutDashboard, IdCard, UserRound, LifeBuoy, FileText, CalendarDays, Vote, Wallet, Newspaper, Landmark } from "lucide-react";
+import { LayoutDashboard, IdCard, UserRound, LifeBuoy, FileText, CalendarDays, Vote, Wallet, Newspaper, Landmark, UsersRound } from "lucide-react";
 import { requireMember } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PortalShell, portalSwitcher } from "@/components/portal-shell";
@@ -37,6 +37,8 @@ export default async function MembersLayout({ children }: { children: React.Reac
           { href: "/members/events", label: "Events", icon: CalendarDays },
           { href: "/members/documents", label: "Documents", icon: FileText },
         ] },
+        // Organisers: the members assigned to them (Admin → Members → Organisers).
+        ...(member.isOrganiser ? [{ title: "Organiser", items: [{ href: "/members/organiser", label: "My members", icon: UsersRound }] }] : []),
         { title: "Account", items: [
           { href: "/members/dues", label: "Dues & payments", icon: Wallet },
           { href: "/members/profile", label: "Profile & security", icon: UserRound },

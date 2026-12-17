@@ -6,7 +6,13 @@ import { SubmitButton } from "@/components/submit-button";
 type M = { id: string; name: string; no: string; employer: string; active: boolean };
 
 /** Find members by name or MHPU number, pick several, then add them to the group in one go. */
-export function GroupMemberPicker({ groupId, groupName, members, action }: { groupId: string; groupName: string; members: M[]; action: (fd: FormData) => Promise<void> }) {
+export function GroupMemberPicker({ groupId, groupName, members, action, title = "Add members", single = false, button, emptyText = "No match (members already in the group aren't listed)." }: {
+  groupId: string; groupName: string; members: M[]; action: (fd: FormData) => Promise<void>;
+  /** Heading above the search box. */ title?: string;
+  /** Pick only one member (the search box hides once one is picked). */ single?: boolean;
+  /** Button text (default "Add member" / "Add n members"). */ button?: string;
+  /** Shown when the search finds nobody. */ emptyText?: string;
+}) {
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<M[]>([]);
   const needle = q.trim().toLowerCase();
@@ -15,7 +21,7 @@ export function GroupMemberPicker({ groupId, groupName, members, action }: { gro
     <form action={action} className="space-y-2">
       <input type="hidden" name="id" value={groupId} />
       {picked.map((m) => <input key={m.id} type="hidden" name="memberIds" value={m.id} />)}
-      <div className="text-sm font-medium">Add members</div>
+      <div className="text-sm font-medium">{title}</div>
       {picked.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {picked.map((m) => (
@@ -26,7 +32,7 @@ export function GroupMemberPicker({ groupId, groupName, members, action }: { gro
           ))}
         </div>
       )}
-      <div className="relative">
+      {!(single && picked.length) && <div className="relative">
         <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-muted" />
         <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (results[0]) { setPicked((s) => [...s, results[0]]); setQ(""); } } }}
           placeholder="Search by name or MHPU number" aria-label={`Search members to add to ${groupName}`}
@@ -40,9 +46,9 @@ export function GroupMemberPicker({ groupId, groupName, members, action }: { gro
             ))}
           </ul>
         )}
-        {needle.length >= 2 && results.length === 0 && <p className="mt-1 text-xs text-muted">No match (members already in the group aren&apos;t listed).</p>}
-      </div>
-      <SubmitButton size="sm" variant="outline" disabled={!picked.length}><UserPlus className="size-4" /> {picked.length > 1 ? `Add ${picked.length} members` : "Add member"}</SubmitButton>
+        {needle.length >= 2 && results.length === 0 && <p className="mt-1 text-xs text-muted">{emptyText}</p>}
+      </div>}
+      <SubmitButton size="sm" variant="outline" disabled={!picked.length}><UserPlus className="size-4" /> {button ?? (picked.length > 1 ? `Add ${picked.length} members` : "Add member")}</SubmitButton>
     </form>
   );
 }
