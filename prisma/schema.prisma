@@ -340,7 +340,7 @@ model ContactNote {
   authorId   String?
   author     Member?   @relation("ContactNoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
   authorName String // kept even if the organiser's record is deleted
-  result     String // one or more, comma-separated: REACHED,NO_ANSWER,WRONG_NUMBER,WILL_PAY,NEEDS_HELP (lib/contact-notes.ts)
+  result     String // none or more, comma-separated: REACHED,NO_ANSWER,WRONG_NUMBER,WILL_PAY,NEEDS_HELP (lib/contact-notes.ts)
   remarks    String?
   followUpOn String? // "YYYY-MM-DD", Maldives date
   createdAt  DateTime  @default(now())
