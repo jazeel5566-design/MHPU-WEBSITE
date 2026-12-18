@@ -110,6 +110,7 @@ model Member {
   organisedMembers Member[] @relation("Organiser")
   contactNotes   ContactNote[] @relation("ContactNoteMember")
   writtenContactNotes ContactNote[] @relation("ContactNoteAuthor")
+  organiserTasks OrganiserTask[]
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -348,6 +349,39 @@ model ContactNote {
 
   @@index([memberId, createdAt])
   @@index([authorId])
+}
+
+/** Something the office asks one organiser to do (Admin → Members → Organisers → Work & tasks). */
+model OrganiserTask {
+  id            String    @id @default(cuid())
+  organiserId   String
+  organiser     Member    @relation(fields: [organiserId], references: [id], onDelete: Cascade)
+  title         String
+  details       String?
+  dueOn         String? // "YYYY-MM-DD", Maldives date
+  createdByName String
+  createdAt     DateTime  @default(now())
+  doneAt        DateTime?
+  doneNote      String? // what the organiser wrote when finishing it
+
+  @@index([organiserId, doneAt])
+}
+
+/** One "Notify members" send for something posted on the site (src/lib/notify.ts). */
+model Notification {
+  id         String   @id @default(cuid())
+  kind       String // post | campaign | event | resource | photoStory | minutes | election | ballot
+  itemId     String
+  title      String
+  emailSent  Int      @default(0)
+  smsSent    Int      @default(0)
+  smsFailed  Int      @default(0)
+  sentById   String?
+  sentByName String
+  createdAt  DateTime @default(now())
+
+  @@index([kind, itemId, createdAt])
+  @@index([createdAt])
 }
 
 /** A named list of members (e.g. Executive committee), for inviting them to events. */

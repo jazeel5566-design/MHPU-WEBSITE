@@ -12,6 +12,7 @@ import { attendanceList, inviteOptions } from "@/lib/event-invites";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
 import { EventForm } from "@/components/editorial/forms";
 import { SubmitButton } from "@/components/submit-button";
+import { NotifyPanel } from "@/components/notify-panel";
 
 export default async function EditEvent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; mail?: string; ended?: string; error?: string }> }) {
   const user = await requireAccess("publish", "/editorial");
@@ -29,6 +30,7 @@ export default async function EditEvent({ params, searchParams }: { params: Prom
       <PageHeader title={e.title} actions={<form action={deleteEvent}><input type="hidden" name="id" value={e.id} /><SubmitButton variant="ghost" className="text-red-600" confirm="Delete this event?"><Trash2 className="size-4" /> Delete</SubmitButton></form>} />
       <EventForm options={options} savedMsg={sp.saved ? ["Event created.", sp.mail].filter(Boolean).join(" ") : undefined}
         e={{ ...e, startsAt: toLocalInput(e.startsAt) ?? "", endsAt: toLocalInput(e.endsAt), emailedAt: e.emailedAt?.toISOString() ?? null }} />
+      <NotifyPanel kind="event" id={e.id} className="mt-6" />
 
       {(sp.ended || sp.error) && <p className={`mt-4 rounded-xl border px-4 py-3 text-sm ${sp.error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>{sp.error ?? "Meeting marked as ended. The join button is closed."}</p>}
       {(ended || live || can(user, "minutes")) && (

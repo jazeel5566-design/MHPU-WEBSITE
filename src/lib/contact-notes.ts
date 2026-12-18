@@ -21,6 +21,8 @@ export const resultsOf = (stored: string) => {
   const keys = stored.split(",");
   return CONTACT_RESULTS.filter((r) => keys.includes(r.key));
 };
+/** The organiser actually spoke to the member (anything else is an attempt). */
+export const spokeTo = (stored: string) => ["REACHED", "WILL_PAY", "NEEDS_HELP"].some((k) => stored.split(",").includes(k));
 export const hasResult = (stored: string, key: ContactResult) => stored.split(",").includes(key);
 
 export const MAX_REMARKS = 1000;

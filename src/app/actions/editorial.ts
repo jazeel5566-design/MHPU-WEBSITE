@@ -17,7 +17,7 @@ import { staffIdsWithAccess } from "@/lib/staff-access";
 import { fromLocalInput } from "@/lib/dates";
 import { parseAgenda } from "@/lib/minutes";
 
-export type EState = { ok?: boolean; error?: string; message?: string };
+export type EState = { ok?: boolean; error?: string; message?: string; notifyHref?: string };
 
 const canPublish = (user: Parameters<typeof can>[0]) => can(user, "publish");
 
@@ -300,6 +300,7 @@ export async function saveEvent(_: EState, fd: FormData): Promise<EState> {
     else {
       const r = await emailEventInvitation(e.id);
       await audit(user.id, "event_email", "Event", e.id, r.ok ? `${r.sent} sent, ${r.noEmail} without email` : `failed: ${r.error}`);
+      if (r.sent) await db.notification.create({ data: { kind: "event", itemId: e.id, title: e.title, emailSent: r.sent, sentById: user.id, sentByName: user.name } });
       mail = r.skipped ? "No email sent: email isn't set up on this site." : !r.ok ? `The email couldn't be sent (${r.error}).` + (r.sent ? ` ${r.sent} went out before the error.` : "")
         : r.sent ? `Invitation emailed to ${r.sent} member${r.sent === 1 ? "" : "s"}.` + (r.noEmail ? ` ${r.noEmail} have no email address.` : "") : "Nobody to email: none of the invited members has an email address.";
     }
@@ -372,14 +373,13 @@ export async function saveResource(_: EState, fd: FormData): Promise<EState> {
     await db.resource.update({ where: { id: old.id }, data: { ...data, ...(source ? { ...source, createdAt: new Date() } : {}) } });
     await audit(user.id, "resource_update", "Resource", old.id, title);
     if (source && !isLinkResource(old.fileUrl)) await removeDocument(old.fileUrl).catch((e) => console.error("Old document not deleted:", e));
-  } else {
-    const r = await db.resource.create({ data: { ...data, ...source! } });
-    await audit(user.id, "resource_create", "Resource", r.id, title);
   }
+  const added = old ? null : await db.resource.create({ data: { ...data, ...source! } });
+  if (added) await audit(user.id, "resource_create", "Resource", added.id, title);
   revalidatePath("/editorial/resources");
   revalidatePath("/resources");
   if (old) redirect("/editorial/resources?saved=1");
-  return { ok: true, message: isLink ? "Link added." : "Document uploaded." };
+  return { ok: true, message: isLink ? "Link added." : "Document uploaded.", notifyHref: `/editorial/resources/${added!.id}#notify` };
 }
 
 export async function updateResourceVisibility(fd: FormData) {

@@ -7,6 +7,7 @@ import { deleteCampaign } from "@/app/actions/editorial";
 import { PageHeader } from "@/components/ui";
 import { CampaignForm } from "@/components/editorial/forms";
 import { SubmitButton } from "@/components/submit-button";
+import { NotifyPanel } from "@/components/notify-panel";
 
 export default async function EditCampaign({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
   await requireAccess("publish", "/editorial");
@@ -21,6 +22,7 @@ export default async function EditCampaign({ params, searchParams }: { params: P
         <form action={deleteCampaign}><input type="hidden" name="id" value={c.id} /><SubmitButton variant="ghost" className="text-red-600" confirm="Delete this campaign and all its signatures?"><Trash2 className="size-4" /> Delete</SubmitButton></form>
       </>} />
       <CampaignForm c={c} savedMsg={sp.saved ? "Campaign created." : undefined} />
+      <NotifyPanel kind="campaign" id={c.id} className="mt-6" />
     </div>
   );
 }

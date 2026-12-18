@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, UserMinus, UserPlus, UserX } from "lucide-react";
+import { ArrowLeft, ChartNoAxesColumn, UserMinus, UserPlus, UserX } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAccess } from "@/lib/auth";
 import { can } from "@/lib/access";
@@ -9,7 +9,7 @@ import { type ContactResult, followUpDue, hasResult, todayMv } from "@/lib/conta
 import { ContactResults } from "@/components/contact-results";
 import { formatDate, mvr } from "@/lib/utils";
 import { addOrganiser, removeOrganiser, assignToOrganiser, unassignFromOrganiser } from "@/app/actions/organisers";
-import { Badge, Card, CardHeader, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { Badge, Card, CardHeader, Notice, PageHeader, StatusBadge, buttonClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { GroupMemberPicker } from "@/components/admin/group-member-picker";
 import { AssignMembers } from "@/components/admin/assign-members";
@@ -41,7 +41,7 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-6">
       <Link href="/admin/members" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4 rtl:rotate-180" /> Members</Link>
-      <PageHeader title="Organisers" desc="Members who follow up a list of members. An organiser signs in as a member and sees “My members”: each member's status, paid-until date, dues owed and phone number. Only the members assigned here — nobody else." />
+      <PageHeader title="Organisers" actions={<Link href="/admin/members/organisers/work" className={buttonClass("outline")}><ChartNoAxesColumn className="size-4" /> Work & tasks</Link>} desc="Members who follow up a list of members. An organiser signs in as a member and sees “My members”: each member's status, paid-until date, dues owed and phone number. Only the members assigned here — nobody else." />
       {sp.error && <Notice tone="red">{sp.error}</Notice>}
       {sp.saved && <Notice>{sp.saved}</Notice>}
 

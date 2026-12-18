@@ -9,6 +9,7 @@ import { columnChoices } from "@/lib/columns";
 import { SubmitButton } from "@/components/submit-button";
 import { can } from "@/lib/access";
 import { toLocalInput } from "@/lib/dates";
+import { NotifyPanel } from "@/components/notify-panel";
 
 const SAVED: Record<string, string> = { draft: "Draft created.", submit: "Created and sent for review.", publish: "Published!", schedule: "Scheduled." };
 
@@ -37,6 +38,7 @@ export default async function EditPost({ params, searchParams }: { params: Promi
       </div>
       <PostEditor canPublish={canPublish} media={media} authors={authors} columns={columns} savedMsg={sp.saved ? SAVED[sp.saved] : undefined}
         post={{ ...post, publishAt: toLocalInput(post.publishAt), authorName: post.author.name }} />
+      {canPublish && <NotifyPanel kind="post" id={post.id} className="mt-6" />}
     </div>
   );
 }

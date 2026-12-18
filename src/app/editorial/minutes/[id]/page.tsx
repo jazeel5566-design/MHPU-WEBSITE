@@ -12,6 +12,7 @@ import { MeetingPollsCard } from "@/components/editorial/meeting-polls-card";
 import { EMPTY_MINUTES, readMinutes } from "@/lib/minutes";
 import { presentMemberIds } from "@/lib/meeting-polls";
 import { SubmitButton } from "@/components/submit-button";
+import { NotifyPanel } from "@/components/notify-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +86,7 @@ export default async function EditMinutes({ params, searchParams }: { params: Pr
       <MinutesEditor eventId={e.id} initial={initial} polls={polls.filter((p) => p.status === "CLOSED")} agenda={e.agenda} joined={joined} published={!!e.minutesPublishedAt}
         people={members.map(person)} actions={{ draft: saveMinutesDraft, publish: publishMinutes, unpublish: unpublishMinutes }} />
       {e.minutesPublishedAt && <p className="flex items-center gap-1.5 text-sm text-muted"><Eye className="size-4" /> Members see these minutes under Events → Past meetings.</p>}
+      <NotifyPanel kind="minutes" id={e.id} />
     </div>
   );
 }
