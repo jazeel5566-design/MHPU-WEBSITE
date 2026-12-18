@@ -5,7 +5,9 @@ import { db } from "@/lib/db";
 import { requireActiveMember } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { collecting, duesCollectionOf, duesOwed } from "@/lib/dues";
-import { cn, formatDate, mvr } from "@/lib/utils";
+import { canStillEdit, followUpDue, todayMv } from "@/lib/contact-notes";
+import { cn, formatDate, formatDateTime, mvr } from "@/lib/utils";
+import { ContactLog } from "@/components/members/contact-log";
 import { Badge, Card, EmptyState, Notice, PageHeader, StatusBadge } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -15,11 +17,14 @@ const FILTERS = [
   { key: "all", label: "All" },
   { key: "owing", label: "Owing dues" },
   { key: "inactive", label: "Not active" },
+  { key: "new", label: "Not contacted yet" },
+  { key: "due", label: "Follow-up due" },
 ] as const;
 
 /**
  * For organisers: the members assigned to them (Admin → Members → Organisers), with each one's
- * status, paid-until date, dues owed and payments waiting for approval. Nobody else's records.
+ * status, paid-until date, dues owed and payments waiting for approval, and the contact log
+ * (including entries by an earlier organiser). Nobody else's records.
  */
 export default async function MyMembers({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const { member } = await requireActiveMember();
@@ -36,17 +41,24 @@ export default async function MyMembers({ searchParams }: { searchParams: Promis
     select: {
       id: true, fullName: true, membershipNo: true, employer: true, phone: true, status: true, duesPaidUntil: true, joinedAt: true, profession: true,
       duesSubmissions: { where: { status: "PENDING" }, select: { amount: true } },
+      contactNotes: { orderBy: { createdAt: "desc" } },
     },
   });
   const rows = list.map((m) => ({ ...m, owed: duesOwed(m, collection, monthly, now), waiting: m.duesSubmissions.reduce((a, x) => a + x.amount, 0) }));
   const owing = rows.filter((r) => r.owed.amount > 0);
   const inactive = rows.filter((r) => r.status !== "ACTIVE");
   const waiting = rows.filter((r) => r.waiting > 0);
-  const shown = show === "owing" ? owing : show === "inactive" ? inactive : rows;
+  const today = todayMv(now);
+  const lists: Record<string, typeof rows> = {
+    all: rows, owing, inactive,
+    new: rows.filter((r) => r.contactNotes.length === 0),
+    due: rows.filter((r) => followUpDue(r.contactNotes[0], today)),
+  };
+  const shown = lists[show] ?? rows;
 
   return (
     <div>
-      <PageHeader title="My members" desc="The members you look after as an organiser. Help those who are behind to pay their dues. Please keep these details to yourself." />
+      <PageHeader title="My members" desc="The members you look after as an organiser. Help those who are behind to pay their dues, and add a note after each call or message. Please keep these details to yourself." />
       {!collecting(collection, now) && <div className="mb-4"><Notice tone="brand">Dues collection hasn&apos;t started yet, so nobody owes dues for now.</Notice></div>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -62,7 +74,7 @@ export default async function MyMembers({ searchParams }: { searchParams: Promis
         <>
           <nav className="mt-6 flex flex-wrap gap-2" aria-label="Filter members">
             {FILTERS.map((f) => {
-              const n = f.key === "owing" ? owing.length : f.key === "inactive" ? inactive.length : rows.length;
+              const n = lists[f.key].length;
               return (
                 <Link key={f.key} href={f.key === "all" ? "/members/organiser" : `/members/organiser?show=${f.key}`} aria-current={show === f.key ? "page" : undefined}
                   className={cn("rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1", show === f.key ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-ink ring-line hover:ring-brand-400")}>
@@ -90,6 +102,10 @@ export default async function MyMembers({ searchParams }: { searchParams: Promis
                     <div className="font-semibold">{m.duesPaidUntil ? formatDate(m.duesPaidUntil) : "Never paid"}</div>
                     {m.phone && <a href={`tel:${m.phone.replace(/[^\d+]/g, "")}`} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><Phone className="size-3.5" /> <span dir="ltr">{m.phone}</span></a>}
                   </div>
+                  <ContactLog memberId={m.id} memberName={m.fullName} today={today} notes={m.contactNotes.map((n) => ({
+                    id: n.id, result: n.result, remarks: n.remarks, followUpOn: n.followUpOn, when: formatDateTime(n.createdAt),
+                    by: n.authorId === member.id ? "you" : n.authorName, edited: !!n.editedAt, canEdit: n.authorId === member.id && canStillEdit(n.createdAt, now),
+                  }))} />
                 </li>
               ))}
               {shown.length === 0 && <li className="px-5 py-4 text-sm text-muted">Nobody in this list.</li>}

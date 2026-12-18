@@ -5,6 +5,7 @@ import { requireAccess } from "@/lib/auth";
 import { can } from "@/lib/access";
 import { getSettings } from "@/lib/settings";
 import { duesCollectionOf, duesOwed } from "@/lib/dues";
+import { contactResult, followUpDue, todayMv } from "@/lib/contact-notes";
 import { formatDate, mvr } from "@/lib/utils";
 import { addOrganiser, removeOrganiser, assignToOrganiser, unassignFromOrganiser } from "@/app/actions/organisers";
 import { Badge, Card, CardHeader, Notice, PageHeader, StatusBadge } from "@/components/ui";
@@ -29,7 +30,7 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
     orderBy: { fullName: "asc" },
     select: {
       id: true, fullName: true, membershipNo: true, employer: true, phone: true, status: true, userId: true,
-      organisedMembers: { orderBy: { fullName: "asc" }, select: { id: true, fullName: true, membershipNo: true, employer: true, status: true, duesPaidUntil: true, joinedAt: true, profession: true } },
+      organisedMembers: { orderBy: { fullName: "asc" }, select: { id: true, fullName: true, membershipNo: true, employer: true, status: true, duesPaidUntil: true, joinedAt: true, profession: true, contactNotes: { orderBy: { createdAt: "desc" }, take: 1, select: { result: true, followUpOn: true, createdAt: true } } } },
     },
   });
   const pickable = edit
@@ -57,6 +58,10 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
       {organisers.map((o) => {
         const rows = o.organisedMembers.map((m) => ({ ...m, owed: duesOwed(m, collection, monthly, now) }));
         const owing = rows.filter((r) => r.owed.amount > 0);
+        // Where the contact log stands, by each member's newest entry.
+        const latest = rows.flatMap((r) => r.contactNotes);
+        const of = (k: string) => latest.filter((n) => n.result === k).length;
+        const due = latest.filter((n) => followUpDue(n, todayMv(now))).length;
         return (
           <Card key={o.id} id={`o-${o.id}`} className="scroll-mt-24">
             <CardHeader
@@ -70,14 +75,23 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
             {(!o.userId || o.status !== "ACTIVE") && (
               <div className="border-b border-line px-5 py-3"><Notice tone="amber">{!o.userId ? "No portal login yet, so they can't see “My members” until an admin creates one." : `Their membership is ${o.status.toLowerCase()}, so “My members” is hidden from them until they are active again.`}</Notice></div>
             )}
+            {rows.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-2.5 text-sm">
+                <span className="font-semibold">{latest.length} of {rows.length} contacted or tried</span>
+                {of("NEEDS_HELP") > 0 && <Badge tone="amber">{of("NEEDS_HELP")} need{of("NEEDS_HELP") === 1 ? "s" : ""} help</Badge>}
+                {of("WRONG_NUMBER") > 0 && <Badge tone="red">{of("WRONG_NUMBER")} wrong number{of("WRONG_NUMBER") === 1 ? "" : "s"}</Badge>}
+                {due > 0 && <Badge>{due} follow-up{due === 1 ? "" : "s"} due</Badge>}
+              </div>
+            )}
             <ul className="divide-y divide-line text-sm">
               {rows.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2">
                   <span className="min-w-0">
                     <Link href={`/admin/members/${m.id}`} className="font-semibold hover:text-brand-700">{m.fullName}</Link> <span className="text-muted">· {m.membershipNo} · {m.employer}</span>{" "}
                     <StatusBadge status={m.status} />{" "}
-                    {m.owed.amount > 0 ? <Badge tone="amber">Owes {mvr(m.owed.amount)}</Badge> : m.owed.exempt ? <Badge>Student</Badge> : null}
-                    <span className="block text-xs text-muted">{m.duesPaidUntil ? `Paid until ${formatDate(m.duesPaidUntil)}` : "Never paid"}</span>
+                    {m.owed.amount > 0 ? <Badge tone="amber">Owes {mvr(m.owed.amount)}</Badge> : m.owed.exempt ? <Badge>Student</Badge> : null}{" "}
+                    {m.contactNotes[0] && <Badge tone={contactResult(m.contactNotes[0].result).tone}>{contactResult(m.contactNotes[0].result).label}</Badge>}
+                    <span className="block text-xs text-muted">{m.duesPaidUntil ? `Paid until ${formatDate(m.duesPaidUntil)}` : "Never paid"}{m.contactNotes[0] ? ` · Last contact ${formatDate(m.contactNotes[0].createdAt)}` : " · Not contacted yet"}</span>
                   </span>
                   {edit && <form action={unassignFromOrganiser}><input type="hidden" name="memberId" value={m.id} />
                     <SubmitButton size="sm" variant="ghost" aria-label={`Remove ${m.fullName} from ${o.fullName}`}><UserMinus className="size-4" /> Remove</SubmitButton></form>}
