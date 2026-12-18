@@ -8,6 +8,7 @@ import { deletePhotoStory } from "@/app/actions/editorial";
 import { Card, CardHeader, PageHeader, buttonClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { PhotoStoryForm } from "@/components/editorial/photo-story-form";
+import { NotifyPanel } from "@/components/notify-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export default async function EditPhotoStory({ params, searchParams }: { params:
         <PageHeader title={s.title} actions={s.published ? <a href={`/photo-stories/${s.slug}`} target="_blank" className={buttonClass("outline")}><ExternalLink className="size-4" /> View on website</a> : undefined} />
         <PhotoStoryForm key={JSON.stringify(s)} s={s} savedMsg={sp.saved ? "Photo story created." : undefined} />
       </div>
+      <NotifyPanel kind="photoStory" id={s.id} />
       <Card className="border-red-200">
         <CardHeader title="Delete photo story" desc="Removes the story from the website. The photos stay in the Media library." />
         <form action={deletePhotoStory} className="p-5">

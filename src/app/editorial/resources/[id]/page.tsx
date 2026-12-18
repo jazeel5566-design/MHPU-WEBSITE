@@ -6,6 +6,7 @@ import { requireAccess } from "@/lib/auth";
 import { isLinkResource } from "@/lib/resource-link";
 import { Card, PageHeader } from "@/components/ui";
 import { ResourceForm } from "@/components/editorial/resource-form";
+import { NotifyPanel } from "@/components/notify-panel";
 
 export default async function EditResource({ params }: { params: Promise<{ id: string }> }) {
   await requireAccess("publish", "/editorial");
@@ -20,6 +21,7 @@ export default async function EditResource({ params }: { params: Promise<{ id: s
       <Card className="p-5">
         <ResourceForm r={{ id: r.id, title: r.title, description: r.description, category: r.category, visibility: r.visibility, kind: link ? "link" : "file", url: link ? r.fileUrl : "" }} />
       </Card>
+      <NotifyPanel kind="resource" id={r.id} className="mt-6" />
     </div>
   );
 }

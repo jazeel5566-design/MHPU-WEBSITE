@@ -5,9 +5,10 @@ import { db } from "@/lib/db";
 import { requireActiveMember } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { collecting, duesCollectionOf, duesOwed } from "@/lib/dues";
-import { canStillEdit, followUpDue, todayMv } from "@/lib/contact-notes";
+import { canStillEdit, followUpDue, formatDay, todayMv } from "@/lib/contact-notes";
 import { cn, formatDate, formatDateTime, mvr } from "@/lib/utils";
 import { ContactLog } from "@/components/members/contact-log";
+import { OrganiserTasks } from "@/components/members/organiser-tasks";
 import { Badge, Card, EmptyState, Notice, PageHeader, StatusBadge } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,9 @@ export default async function MyMembers({ searchParams }: { searchParams: Promis
   const monthly = Number(s.monthlyDues) || 100;
   const now = new Date();
 
+  // Open tasks (soonest date first), and ones finished in the last 30 days.
+  const tasks = await db.organiserTask.findMany({ where: { organiserId: member.id, OR: [{ doneAt: null }, { doneAt: { gte: new Date(now.getTime() - 30 * 864e5) } }] }, orderBy: [{ dueOn: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }] });
+
   const list = await db.member.findMany({
     where: { organiserId: member.id },
     orderBy: { fullName: "asc" },
@@ -60,6 +64,8 @@ export default async function MyMembers({ searchParams }: { searchParams: Promis
     <div>
       <PageHeader title="My members" desc="The members you look after as an organiser. Help those who are behind to pay their dues, and add a note after each call or message. Please keep these details to yourself." />
       {!collecting(collection, now) && <div className="mb-4"><Notice tone="brand">Dues collection hasn&apos;t started yet, so nobody owes dues for now.</Notice></div>}
+
+      <OrganiserTasks tasks={tasks.map((t) => ({ id: t.id, title: t.title, details: t.details, due: t.dueOn ? formatDay(t.dueOn) : null, late: !t.doneAt && !!t.dueOn && t.dueOn < today, done: t.doneAt ? formatDate(t.doneAt) : null, doneNote: t.doneNote }))} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card className="p-4"><div className="flex items-center gap-1.5 text-xs font-medium text-muted"><Users className="size-4" /> Members</div><div className="mt-1 text-2xl font-extrabold">{rows.length}</div></Card>

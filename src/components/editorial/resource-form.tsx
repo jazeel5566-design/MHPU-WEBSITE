@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { saveResource, type EState } from "@/app/actions/editorial";
 import { RESOURCE_CATEGORIES } from "@/lib/constants";
@@ -25,7 +26,7 @@ export function ResourceForm({ r }: { r?: ResourceValues }) {
       {r && <input type="hidden" name="id" value={r.id} />}
       <input type="hidden" name="kind" value={kind} />
       {state.error && <div className="sm:col-span-2"><Notice tone="red">{state.error}</Notice></div>}
-      {state.ok && <div className="sm:col-span-2"><Notice>{state.message}</Notice></div>}
+      {state.ok && <div className="sm:col-span-2"><Notice>{state.message}{state.notifyHref && <> <Link href={state.notifyHref} className="font-semibold underline">Notify members about it</Link></>}</Notice></div>}
       <div className="flex flex-wrap gap-2 sm:col-span-2" role="group" aria-label="What to add">
         {([["file", "Document"], ["link", "Web link"]] as const).map(([k, label]) => (
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={cn("rounded-full px-4 py-2 text-sm font-semibold", kind === k ? "bg-brand-700 text-white" : "bg-sand-100 hover:bg-sand-200")}>{label}</button>

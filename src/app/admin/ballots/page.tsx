@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/utils";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
 import { BallotForm } from "@/components/admin/forms";
 import { SubmitButton } from "@/components/submit-button";
+import { NotifyPanel } from "@/components/notify-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,10 @@ export default async function BallotsAdmin() {
               })}
             </div>}
             <p className="mt-3 text-xs text-muted">{b._count.voters} voted · turnout {turnout}% of {eligible} active members</p>
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm font-semibold text-brand-700">Notify members</summary>
+              <NotifyPanel kind="ballot" id={b.id} className="mt-3" />
+            </details>
           </Card>
         );
       })}

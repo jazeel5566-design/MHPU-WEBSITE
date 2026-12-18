@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/utils";
 import { removePosition, removeCandidate, publishResults, deleteElection } from "@/app/actions/elections";
 import { Badge, Card, CardHeader, Notice, PageHeader, Progress } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { NotifyPanel } from "@/components/notify-panel";
 import { ElectionForm, PositionForm, CandidateForm } from "@/components/elections";
 
 export const dynamic = "force-dynamic";
@@ -107,6 +108,7 @@ export default async function ElectionAdmin({ params, searchParams }: { params: 
           <ElectionForm locked={phase !== "UPCOMING"} unions={unions} e={{ id: e.id, title: e.title, description: e.description, affiliateId: e.affiliateId, opensAt: toLocalInput(e.opensAt) ?? "", closesAt: toLocalInput(e.closesAt) ?? "", requireDuesPaid: e.requireDuesPaid }} />
         </div>
       </Card>
+      <NotifyPanel kind="election" id={e.id} />
       {e._count.voters === 0 && (
         <form action={deleteElection}><input type="hidden" name="id" value={e.id} /><SubmitButton variant="ghost" className="text-red-600" confirm="Delete this election?"><Trash2 className="size-4" /> Delete election</SubmitButton></form>
       )}

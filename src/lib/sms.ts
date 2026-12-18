@@ -14,7 +14,7 @@ import { normaliseMvMobile } from "./phone";
  *    Confirm the endpoint with Dhiraagu Business when your Bulk SMS account is opened.
  */
 
-export type SmsKind = "MANUAL" | "DUES_UPCOMING" | "DUES_OVERDUE" | "MEETING" | "PAYMENT_RECEIPT";
+export type SmsKind = "MANUAL" | "DUES_UPCOMING" | "DUES_OVERDUE" | "MEETING" | "PAYMENT_RECEIPT" | "NOTICE";
 export type SmsResult = { ok: boolean; status: "SENT" | "FAILED" | "TEST"; providerRef?: string; error?: string };
 
 const xmlEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -41,6 +41,12 @@ async function sendDhiraagu(to: string, body: string): Promise<SmsResult> {
   } catch (e) {
     return { ok: false, status: "FAILED", error: `Could not reach Dhiraagu SMS: ${(e as Error).message}` };
   }
+}
+
+/** SMS really works on this site: switched on, a real provider chosen, and its login set. Until then SMS choices stay hidden. */
+export async function smsReady() {
+  const s = await getSettings();
+  return s.smsEnabled === "true" && s.smsProvider === "DHIRAAGU" && !!process.env.DHIRAAGU_SMS_USERNAME && !!process.env.DHIRAAGU_SMS_PASSWORD;
 }
 
 /** Send one SMS and log it. `to` may be any phone format; non-Maldivian numbers are rejected. */
