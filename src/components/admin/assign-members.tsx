@@ -4,7 +4,7 @@ import { ChevronDown, Search, UserPlus, X } from "lucide-react";
 import { Select } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
-export type AssignableMember = { id: string; name: string; no: string; employer: string; atoll: string; profession: string; status: string; organiserId: string | null };
+export type AssignableMember = { id: string; name: string; no: string; employer: string; atoll: string; profession: string; status: string; organiserId: string | null; contacted: boolean };
 type Organiser = { id: string; name: string; no: string };
 
 /** Same workplace typed with different capitals or spacing counts as one. */
@@ -61,6 +61,23 @@ function MultiFilter({ label, options, value, onChange }: { label: string; optio
 }
 
 /**
+ * Who to move so that `to` and the organisers they come from end up with even numbers: always from whoever
+ * has the most, people nobody has contacted yet first, and people from the same workplace together.
+ */
+export function fairShare(members: AssignableMember[], to: string, from: string[], pick: (m: AssignableMember) => boolean): string[] {
+  const size = new Map([to, ...from].map((id) => [id, members.filter((m) => m.organiserId === id).length]));
+  const queue = new Map(from.map((id) => [id, members.filter((m) => m.organiserId === id && m.id !== to && pick(m))
+    .sort((a, b) => Number(a.contacted) - Number(b.contacted) || key(a.employer).localeCompare(key(b.employer)) || a.no.localeCompare(b.no))]));
+  const out: string[] = [];
+  for (;;) {
+    const next = from.filter((id) => queue.get(id)!.length && size.get(id)! > size.get(to)! + 1).sort((a, b) => size.get(b)! - size.get(a)!)[0];
+    if (!next) return out;
+    out.push(queue.get(next)!.shift()!.id);
+    size.set(next, size.get(next)! - 1); size.set(to, size.get(to)! + 1);
+  }
+}
+
+/**
  * Assign members to an organiser: filter by workplaces, atolls and professions (several of each),
  * tick people (or everyone shown), then assign. Ticks stay when the filters change.
  */
@@ -69,16 +86,18 @@ export function AssignMembers({ organisers, members, action, initialOrganiser = 
 }) {
   const [to, setTo] = useState(initialOrganiser || (organisers.length === 1 ? organisers[0].id : ""));
   const [f, setF] = useState<Record<Field, string[]>>(NONE);
-  const [who, setWho] = useState<"free" | "all">("free");
+  const [who, setWho] = useState(members.some((m) => !m.organiserId) ? "free" : "all");
   const [q, setQ] = useState("");
   const [ticked, setTicked] = useState<Set<string>>(new Set());
+  // "Show: Ticked" lists who was ticked when it was chosen, so an unticked person stays on screen and can be ticked again.
+  const [review, setReview] = useState<Set<string>>(new Set());
 
   const nameOf = useMemo(() => new Map(organisers.map((o) => [o.id, o.name])), [organisers]);
   // Never offer the organiser themselves, or members they already have.
   const pool = useMemo(() => members.filter((m) => m.id !== to && (!to || m.organiserId !== to)), [members, to]);
 
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const base = pool.filter((m) => (who === "all" || !m.organiserId) && words.every((w) => `${m.name} ${m.no}`.toLowerCase().includes(w)));
+  const base = pool.filter((m) => (who === "all" || (who === "free" ? !m.organiserId : who === "ticked" ? review.has(m.id) : m.organiserId === who)) && words.every((w) => `${m.name} ${m.no}`.toLowerCase().includes(w)));
   const passes = (m: AssignableMember, skip?: Field) => FIELDS.every((k) => k === skip || !f[k].length || f[k].includes(key(m[k])));
   const shown = base.filter((m) => passes(m));
   const chosen = pool.filter((m) => ticked.has(m.id));
@@ -98,6 +117,10 @@ export function AssignMembers({ organisers, members, action, initialOrganiser = 
     for (const v of f[k]) if (!found.has(v)) found.set(v, { label: members.find((m) => key(m[k]) === v)?.[k].trim() ?? v, n: 0 });
     return [...found].map(([value, o]) => ({ value, ...o })).sort((a, b) => a.label.localeCompare(b.label));
   };
+  const others = organisers.filter((o) => o.id !== to);
+  const one = others.find((o) => o.id === who); // "Show: now with …" limits the fair share to that organiser
+  const share = to ? fairShare(members, to, one ? [one.id] : others.map((o) => o.id), (m) => passes(m)) : [];
+  const has = members.filter((m) => m.organiserId === to).length;
   const set = (ids: string[], on: boolean) => setTicked((s) => { const n = new Set(s); for (const id of ids) if (on) n.add(id); else n.delete(id); return n; });
 
   return (
@@ -106,18 +129,27 @@ export function AssignMembers({ organisers, members, action, initialOrganiser = 
       {chosen.map((m) => <input key={m.id} type="hidden" name="memberIds" value={m.id} />)}
 
       <label className="block text-sm font-medium md:max-w-md">Organiser
-        <Select value={to} onChange={(e) => setTo(e.target.value)} className="mt-1">
+        <Select value={to} onChange={(e) => { setTo(e.target.value); if (e.target.value === who) setWho("all"); }} className="mt-1">
           <option value="">Choose an organiser</option>
           {organisers.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.no})</option>)}
         </Select>
       </label>
 
+      {share.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm">
+          <p className="min-w-0 flex-1 basis-64"><b>{nameOf.get(to)} has {has} member{has === 1 ? "" : "s"}.</b> Moving {share.length} from {one ? one.name : "the other organisers"}{FIELDS.some((k) => f[k].length) ? " (within your filters)" : ""} would share them fairly. Members nobody has contacted yet are picked first. Nothing moves until you press Assign.</p>
+          <button type="button" onClick={() => { setTicked(new Set(share)); setReview(new Set(share)); setQ(""); setWho("ticked"); }} className="rounded-full border border-brand-300 bg-white px-4 py-2 font-semibold text-brand-800 hover:bg-brand-100">Tick a fair share ({share.length})</button>
+        </div>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {FIELDS.map((k) => <MultiFilter key={k} label={LABEL[k]} options={options(k)} value={f[k]} onChange={(v) => setF((s) => ({ ...s, [k]: v }))} />)}
         <label className="min-w-0 text-sm font-medium">Show
-          <Select value={who} onChange={(e) => setWho(e.target.value as "free" | "all")} className="mt-1">
+          <Select value={who} onChange={(e) => { if (e.target.value === "ticked") setReview(new Set(ticked)); setWho(e.target.value); }} className="mt-1">
             <option value="free">Without an organiser</option>
             <option value="all">Everyone</option>
+            {(ticked.size > 0 || who === "ticked") && <option value="ticked">Ticked ({chosen.length})</option>}
+            {others.map((o) => <option key={o.id} value={o.id}>Now with {o.name} ({members.filter((m) => m.organiserId === o.id).length})</option>)}
           </Select>
         </label>
       </div>
@@ -144,7 +176,7 @@ export function AssignMembers({ organisers, members, action, initialOrganiser = 
                 <span className="min-w-0">
                   <span className="font-semibold">{m.name}</span> <span className="text-muted">{m.no}{m.status !== "ACTIVE" && ` · ${m.status.toLowerCase()}`}</span>
                   <span className="block text-xs text-muted">{[m.employer, m.atoll, m.profession].filter(Boolean).join(" · ")}</span>
-                  {m.organiserId && <span className="block text-xs font-medium text-amber-800">Now with {nameOf.get(m.organiserId) ?? "another organiser"}</span>}
+                  {m.organiserId && <span className="block text-xs font-medium text-amber-800">Now with {nameOf.get(m.organiserId) ?? "another organiser"}{m.contacted && " · already contacted"}</span>}
                 </span>
               </label>
             </li>

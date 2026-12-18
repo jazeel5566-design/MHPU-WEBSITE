@@ -15,7 +15,7 @@ const refresh = () => { revalidatePath(PAGE); revalidatePath("/members", "layout
 
 /** Give one task to one or more organisers (each gets their own copy to finish). */
 export async function addTask(_: TaskState, fd: FormData): Promise<TaskState> {
-  const user = await requireAccess("membersEdit", PAGE);
+  const user = await requireAccess("organisers", PAGE);
   const title = str(fd, "title"), details = optStr(fd, "details"), dueOn = optStr(fd, "dueOn");
   const picked = [...new Set(fd.getAll("organiserIds").map(String).filter(Boolean))];
   if (title.length < 3) return { error: "Write what needs to be done (3+ characters)." };
@@ -46,7 +46,7 @@ export async function addTask(_: TaskState, fd: FormData): Promise<TaskState> {
 }
 
 export async function deleteTask(fd: FormData) {
-  const user = await requireAccess("membersEdit", PAGE);
+  const user = await requireAccess("organisers", PAGE);
   const t = await db.organiserTask.findUnique({ where: { id: str(fd, "id") }, include: { organiser: { select: { fullName: true } } } });
   if (!t) return refresh();
   await db.organiserTask.delete({ where: { id: t.id } });

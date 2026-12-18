@@ -11,7 +11,7 @@
 import { ROLE_LABELS, type Role } from "./constants";
 
 export type AreaKey =
-  | "members" | "membersEdit" | "applications" | "dues" | "cases" | "finance"
+  | "members" | "membersEdit" | "organisers" | "applications" | "dues" | "cases" | "finance"
   | "elections" | "unions" | "sms" | "sitePhotos" | "audit" | "features"
   | "write" | "publish" | "photoStories" | "minutes";
 
@@ -20,6 +20,7 @@ type Area = { key: AreaKey; label: string; desc?: string; portal: "admin" | "edi
 export const AREAS: Area[] = [
   { key: "members", portal: "admin", label: "Members: view records", desc: "Member list and records, dashboard.", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER", "TREASURER"] },
   { key: "membersEdit", portal: "admin", label: "Members: edit records & record payments", desc: "Includes viewing members.", roles: ["ADMIN", "TREASURER"] },
+  { key: "organisers", portal: "admin", label: "Organisers: manage & monitor", desc: "Add organisers, assign and move members, give tasks, see their monthly work. Includes viewing members.", roles: ["ADMIN", "GENERAL_SECRETARY"] },
   { key: "applications", portal: "admin", label: "Applications (approve / reject)", roles: ["ADMIN", "PRESIDENT", "GENERAL_SECRETARY", "TREASURER"] },
   { key: "dues", portal: "admin", label: "Dues approvals", roles: ["ADMIN", "GENERAL_SECRETARY", "TREASURER"] },
   { key: "cases", portal: "admin", label: "Casework & inbox", roles: ["ADMIN", "GENERAL_SECRETARY", "PRESIDENT", "CASEWORKER"] },
@@ -46,8 +47,8 @@ export const AREA_KEYS = new Set<string>(AREAS.map((a) => a.key));
 const ADMIN_AREAS = AREAS.filter((a) => a.portal === "admin").map((a) => a.key);
 const EDITORIAL_AREAS = AREAS.filter((a) => a.portal === "editorial").map((a) => a.key);
 
-/** Areas that come with another (editing members includes viewing them; publishing includes writing). */
-const IMPLIES: Partial<Record<AreaKey, AreaKey[]>> = { membersEdit: ["members"], publish: ["write"] };
+/** Areas that come with another (editing members or managing organisers includes viewing members; publishing includes writing). */
+const IMPLIES: Partial<Record<AreaKey, AreaKey[]>> = { membersEdit: ["members"], organisers: ["members"], publish: ["write"] };
 
 /** Built-in roles whose access an admin can change (Admin → Staff & roles). The Administrator always has everything. */
 export const EDITABLE_ROLES = ["GENERAL_SECRETARY", "PRESIDENT", "TREASURER", "EDITOR", "AUTHOR", "CASEWORKER"] as const;

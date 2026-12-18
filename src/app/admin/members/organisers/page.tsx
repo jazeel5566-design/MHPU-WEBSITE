@@ -13,15 +13,16 @@ import { Badge, Card, CardHeader, Notice, PageHeader, StatusBadge, buttonClass }
 import { SubmitButton } from "@/components/submit-button";
 import { GroupMemberPicker } from "@/components/admin/group-member-picker";
 import { AssignMembers } from "@/components/admin/assign-members";
+import { MoveMembers } from "@/components/admin/move-members";
 import { ExpandCard } from "@/components/admin/expand-card";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Organisers" };
 
-export default async function Organisers({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; to?: string }> }) {
+export default async function Organisers({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; to?: string; new?: string; open?: string }> }) {
   const user = await requireAccess("members", "/admin/members/organisers");
   const sp = await searchParams;
-  const edit = can(user, "membersEdit");
+  const edit = can(user, "organisers");
   const s = await getSettings();
   const collection = duesCollectionOf(s);
   const monthly = Number(s.monthlyDues) || 100;
@@ -36,15 +37,15 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
     },
   });
   const pickable = edit
-    ? await db.member.findMany({ where: { status: { not: "RESIGNED" } }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true, membershipNo: true, employer: true, atoll: true, profession: true, status: true, isOrganiser: true, organiserId: true } })
+    ? await db.member.findMany({ where: { status: { not: "RESIGNED" } }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true, membershipNo: true, employer: true, atoll: true, profession: true, status: true, isOrganiser: true, organiserId: true, _count: { select: { contactNotes: true } } } })
     : [];
 
   return (
     <div className="space-y-6">
       <Link href="/admin/members" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4 rtl:rotate-180" /> Members</Link>
-      <PageHeader title="Organisers" actions={<Link href="/admin/members/organisers/work" className={buttonClass("outline")}><ChartNoAxesColumn className="size-4" /> Work & tasks</Link>} desc="Members who follow up a list of members. An organiser signs in as a member and sees “My members”: each member's status, paid-until date, dues owed and phone number. Only the members assigned here — nobody else." />
+      <PageHeader title="Organisers" actions={edit && <Link href="/admin/members/organisers/work" className={buttonClass("outline")}><ChartNoAxesColumn className="size-4" /> Work & tasks</Link>} desc="Members who follow up a list of members. An organiser signs in as a member and sees “My members”: each member's status, paid-until date, dues owed and phone number. Only the members assigned here — nobody else." />
       {sp.error && <Notice tone="red">{sp.error}</Notice>}
-      {sp.saved && <Notice>{sp.saved}</Notice>}
+      {sp.saved && !organisers.some((o) => o.id === sp.open) && <Notice>{sp.saved}</Notice>}
 
       {edit && organisers.length > 0 && (
         <Card id="assign" className="scroll-mt-24">
@@ -52,7 +53,7 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
           {/* A fresh key after each save clears the ticks. */}
           <AssignMembers key={now.getTime()} action={assignToOrganiser} initialOrganiser={organisers.some((o) => o.id === sp.to) ? sp.to : ""}
             organisers={organisers.map((o) => ({ id: o.id, name: o.fullName, no: o.membershipNo }))}
-            members={pickable.map((m) => ({ id: m.id, name: m.fullName, no: m.membershipNo, employer: m.employer, atoll: m.atoll, profession: m.profession, status: m.status, organiserId: m.organiserId }))} />
+            members={pickable.map((m) => ({ id: m.id, name: m.fullName, no: m.membershipNo, employer: m.employer, atoll: m.atoll, profession: m.profession, status: m.status, organiserId: m.organiserId, contacted: m._count.contactNotes > 0 }))} />
         </Card>
       )}
 
@@ -64,8 +65,12 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
         const latest = rows.flatMap((r) => r.contactNotes);
         const of = (k: ContactResult) => latest.filter((n) => hasResult(n.result, k)).length;
         const due = latest.filter((n) => followUpDue(n, todayMv(now))).length;
+        // Tick members here to move them to another organiser.
+        const others = organisers.filter((x) => x.id !== o.id).map((x) => ({ id: x.id, name: x.fullName, n: x.organisedMembers.length }));
+        const canMove = edit && others.length > 0 && rows.length > 0;
+        const wrap = (list: React.ReactNode) => canMove ? <MoveMembers from={{ id: o.id, name: o.fullName }} others={others} action={assignToOrganiser}>{list}</MoveMembers> : list;
         return (
-          <ExpandCard key={o.id} id={`o-${o.id}`} openNow={!!sp.saved && sp.to === o.id}
+          <ExpandCard key={o.id} id={`o-${o.id}`} openNow={sp.open === o.id || (!!sp.saved && !sp.new && sp.to === o.id)}
             title={`${o.fullName} (${rows.length} member${rows.length === 1 ? "" : "s"})`}
             desc={`${o.membershipNo} · ${o.employer} · ${o.phone}${owing.length ? ` · ${owing.length} owe ${mvr(owing.reduce((a, r) => a + r.owed.amount, 0))} in total` : ""}`}
             summary={<>
@@ -81,15 +86,20 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
                 </div>
               )}
             </>}>
+            {sp.saved && sp.open === o.id && <div className="px-5 py-3"><Notice>{sp.saved}</Notice></div>}
+            {wrap(
             <ul className="divide-y divide-line text-sm">
               {rows.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2">
-                  <span className="min-w-0">
+                  <span className="flex min-w-0 items-start gap-2.5">
+                    {canMove && <input type="checkbox" name="memberIds" value={m.id} form={`move-${o.id}`} aria-label={`Select ${m.fullName}`} className="mt-0.5 size-4 shrink-0" />}
+                    <span className="min-w-0">
                     <Link href={`/admin/members/${m.id}`} className="font-semibold hover:text-brand-700">{m.fullName}</Link> <span className="text-muted">· {m.membershipNo} · {m.employer}</span>{" "}
                     <StatusBadge status={m.status} />{" "}
                     {m.owed.amount > 0 ? <Badge tone="amber">Owes {mvr(m.owed.amount)}</Badge> : m.owed.exempt ? <Badge>Student</Badge> : null}{" "}
                     {m.contactNotes[0] && <span className="inline-flex flex-wrap gap-1"><ContactResults result={m.contactNotes[0].result} /></span>}
                     <span className="block text-xs text-muted">{m.duesPaidUntil ? `Paid until ${formatDate(m.duesPaidUntil)}` : "Never paid"}{m.contactNotes[0] ? ` · Last contact ${formatDate(m.contactNotes[0].createdAt)}` : " · Not contacted yet"}</span>
+                    </span>
                   </span>
                   {edit && <form action={unassignFromOrganiser}><input type="hidden" name="memberId" value={m.id} />
                     <SubmitButton size="sm" variant="ghost" aria-label={`Remove ${m.fullName} from ${o.fullName}`}><UserMinus className="size-4" /> Remove</SubmitButton></form>}
@@ -97,6 +107,7 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
               ))}
               {rows.length === 0 && <li className="px-5 py-3 text-muted">No members assigned yet.</li>}
             </ul>
+            )}
             {edit && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3">
                 <Link href={`/admin/members/organisers?to=${o.id}#assign`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700"><UserPlus className="size-4" /> Add members</Link>
