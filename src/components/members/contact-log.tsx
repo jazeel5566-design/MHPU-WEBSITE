@@ -1,9 +1,10 @@
 "use client";
 import { useState, useTransition } from "react";
-import { NotebookPen, Pencil, Trash2 } from "lucide-react";
+import { Check, NotebookPen, Pencil, Trash2 } from "lucide-react";
 import { deleteContactNote, saveContactNote } from "@/app/actions/contact-notes";
-import { CONTACT_RESULTS, MAX_REMARKS, contactResult, formatDay } from "@/lib/contact-notes";
-import { Badge, Input, Notice, Textarea, buttonClass } from "@/components/ui";
+import { CONTACT_RESULTS, MAX_REMARKS, formatDay, resultsOf, toggleResult } from "@/lib/contact-notes";
+import { ContactResults } from "@/components/contact-results";
+import { Input, Notice, Textarea, buttonClass } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 export type NoteView = { id: string; result: string; remarks: string | null; followUpOn: string | null; when: string; by: string; edited: boolean; canEdit: boolean };
@@ -30,7 +31,7 @@ export function ContactLog({ memberId, memberName, notes, today }: { memberId: s
           {shown.map((n, i) => (
             <li key={n.id} className="text-sm">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <Badge tone={contactResult(n.result).tone}>{contactResult(n.result).label}</Badge>
+                <ContactResults result={n.result} />
                 <span className="text-xs text-muted">{n.when} · {n.by}{n.edited && " · edited"}</span>
                 {n.canEdit && (
                   <span className="flex">
@@ -59,7 +60,7 @@ export function ContactLog({ memberId, memberName, notes, today }: { memberId: s
 }
 
 function NoteForm({ memberId, memberName, note, today, close }: { memberId: string; memberName: string; note: NoteView | null; today: string; close: () => void }) {
-  const [result, setResult] = useState(note?.result ?? "");
+  const [picked, setPicked] = useState<string[]>(note ? resultsOf(note.result).map((r) => r.key) : []);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   return (
@@ -67,6 +68,7 @@ function NoteForm({ memberId, memberName, note, today, close }: { memberId: stri
       // Sent by hand (not a form action) so nothing typed is lost if saving fails.
       onSubmit={(e) => {
         e.preventDefault();
+        if (!picked.length) { setError("Choose what happened. You can pick more than one."); return; }
         const fd = new FormData(e.currentTarget);
         start(async () => {
           try {
@@ -80,11 +82,11 @@ function NoteForm({ memberId, memberName, note, today, close }: { memberId: stri
       <input type="hidden" name={note ? "id" : "memberId"} value={note ? note.id : memberId} />
       {error && <Notice tone="red">{error}</Notice>}
       <fieldset>
-        <legend className="text-sm font-medium">What happened?</legend>
+        <legend className="text-sm font-medium">What happened? <span className="font-normal text-muted">Pick all that apply</span></legend>
         <div className="mt-1.5 flex flex-wrap gap-2">
           {CONTACT_RESULTS.map((r) => (
-            <label key={r.key} className={cn("cursor-pointer rounded-full px-3.5 py-2 text-sm font-semibold ring-1 has-[:focus-visible]:ring-4", result === r.key ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-ink ring-line hover:ring-brand-400")}>
-              <input type="radio" name="result" value={r.key} required checked={result === r.key} onChange={() => setResult(r.key)} className="sr-only" />{r.label}
+            <label key={r.key} className={cn("cursor-pointer rounded-full px-3.5 py-2 text-sm font-semibold ring-1 has-[:focus-visible]:ring-4", picked.includes(r.key) ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-ink ring-line hover:ring-brand-400")}>
+              <input type="checkbox" name="result" value={r.key} checked={picked.includes(r.key)} onChange={() => { setError(""); setPicked((s) => toggleResult(s, r.key)); }} className="sr-only" />{picked.includes(r.key) && <Check className="me-1 inline size-4" aria-hidden />}{r.label}
             </label>
           ))}
         </div>

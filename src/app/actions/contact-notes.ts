@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireActiveMember } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { optStr, str } from "@/lib/utils";
-import { CONTACT_RESULTS, EDIT_HOURS, MAX_REMARKS, canStillEdit, isDay, todayMv } from "@/lib/contact-notes";
+import { CONTACT_RESULTS, EDIT_HOURS, MAX_REMARKS, canStillEdit, isDay, todayMv, validResults } from "@/lib/contact-notes";
 
 export type NoteState = { ok?: boolean; error?: string };
 
@@ -30,7 +30,8 @@ async function ownNote(id: string): Promise<{ error: string } | { error?: undefi
 /** Add an entry (memberId), or correct one (id). */
 export async function saveContactNote(fd: FormData): Promise<NoteState> {
   const id = str(fd, "id");
-  const result = str(fd, "result");
+  const picked = fd.getAll("result").map(String);
+  const result = CONTACT_RESULTS.filter((r) => picked.includes(r.key)).map((r) => r.key).join(",");
   const remarks = optStr(fd, "remarks");
   const followUpOn = optStr(fd, "followUpOn");
   const own = id ? await ownNote(id) : null;
@@ -39,7 +40,8 @@ export async function saveContactNote(fd: FormData): Promise<NoteState> {
   const who = await organiserOf(memberId);
   if (!who) return { error: NOT_YOURS };
 
-  if (!CONTACT_RESULTS.some((r) => r.key === result)) return { error: "Choose what happened: reached, no answer…" };
+  if (!picked.length) return { error: "Choose what happened. You can pick more than one." };
+  if (!validResults(picked)) return { error: "Those choices don't go together. “No answer” can't be combined with “Reached” or “Will pay”." };
   if (remarks && remarks.length > MAX_REMARKS) return { error: `Keep the remarks under ${MAX_REMARKS} characters.` };
   if (followUpOn && followUpOn !== own?.note.followUpOn) {
     if (!isDay(followUpOn)) return { error: "That follow-up date isn't valid." };

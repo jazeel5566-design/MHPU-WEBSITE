@@ -6,9 +6,10 @@ import { db } from "@/lib/db";
 import { requireAccess } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { CASE_TYPES, ROLE_LABELS, labelOf, type Role } from "@/lib/constants";
-import { contactResult, formatDay } from "@/lib/contact-notes";
+import { formatDay } from "@/lib/contact-notes";
+import { ContactResults } from "@/components/contact-results";
 import { formatDate, formatDateTime, mvr } from "@/lib/utils";
-import { Badge, Card, CardHeader, PageHeader, StatusBadge } from "@/components/ui";
+import { Card, CardHeader, PageHeader, StatusBadge } from "@/components/ui";
 import { MemberEditForm, PaymentForm, ResetPasswordForm } from "@/components/admin/forms";
 import { deleteMember, markReviewed } from "@/app/actions/admin";
 import { SubmitButton } from "@/components/submit-button";
@@ -72,7 +73,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
               <ul className="divide-y divide-line text-sm">
                 {m.contactNotes.map((n, i) => (
                   <li key={n.id} className="px-5 py-3">
-                    <div className="flex flex-wrap items-center gap-2"><Badge tone={contactResult(n.result).tone}>{contactResult(n.result).label}</Badge><span className="text-xs text-muted">{formatDateTime(n.createdAt)} · {n.authorName}{n.editedAt && " · edited"}</span></div>
+                    <div className="flex flex-wrap items-center gap-2"><ContactResults result={n.result} /><span className="text-xs text-muted">{formatDateTime(n.createdAt)} · {n.authorName}{n.editedAt && " · edited"}</span></div>
                     {n.remarks && <p dir="auto" className="mixed-script mt-1 whitespace-pre-wrap break-words">{n.remarks}</p>}
                     {i === 0 && n.followUpOn && <p className="mt-1 text-xs font-semibold text-muted">Follow up on {formatDay(n.followUpOn)}</p>}
                   </li>

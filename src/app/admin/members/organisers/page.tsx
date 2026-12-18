@@ -5,7 +5,8 @@ import { requireAccess } from "@/lib/auth";
 import { can } from "@/lib/access";
 import { getSettings } from "@/lib/settings";
 import { duesCollectionOf, duesOwed } from "@/lib/dues";
-import { contactResult, followUpDue, todayMv } from "@/lib/contact-notes";
+import { type ContactResult, followUpDue, hasResult, todayMv } from "@/lib/contact-notes";
+import { ContactResults } from "@/components/contact-results";
 import { formatDate, mvr } from "@/lib/utils";
 import { addOrganiser, removeOrganiser, assignToOrganiser, unassignFromOrganiser } from "@/app/actions/organisers";
 import { Badge, Card, CardHeader, Notice, PageHeader, StatusBadge } from "@/components/ui";
@@ -60,7 +61,7 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
         const owing = rows.filter((r) => r.owed.amount > 0);
         // Where the contact log stands, by each member's newest entry.
         const latest = rows.flatMap((r) => r.contactNotes);
-        const of = (k: string) => latest.filter((n) => n.result === k).length;
+        const of = (k: ContactResult) => latest.filter((n) => hasResult(n.result, k)).length;
         const due = latest.filter((n) => followUpDue(n, todayMv(now))).length;
         return (
           <Card key={o.id} id={`o-${o.id}`} className="scroll-mt-24">
@@ -90,7 +91,7 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
                     <Link href={`/admin/members/${m.id}`} className="font-semibold hover:text-brand-700">{m.fullName}</Link> <span className="text-muted">· {m.membershipNo} · {m.employer}</span>{" "}
                     <StatusBadge status={m.status} />{" "}
                     {m.owed.amount > 0 ? <Badge tone="amber">Owes {mvr(m.owed.amount)}</Badge> : m.owed.exempt ? <Badge>Student</Badge> : null}{" "}
-                    {m.contactNotes[0] && <Badge tone={contactResult(m.contactNotes[0].result).tone}>{contactResult(m.contactNotes[0].result).label}</Badge>}
+                    {m.contactNotes[0] && <span className="inline-flex flex-wrap gap-1"><ContactResults result={m.contactNotes[0].result} /></span>}
                     <span className="block text-xs text-muted">{m.duesPaidUntil ? `Paid until ${formatDate(m.duesPaidUntil)}` : "Never paid"}{m.contactNotes[0] ? ` · Last contact ${formatDate(m.contactNotes[0].createdAt)}` : " · Not contacted yet"}</span>
                   </span>
                   {edit && <form action={unassignFromOrganiser}><input type="hidden" name="memberId" value={m.id} />
