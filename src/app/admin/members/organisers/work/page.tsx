@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAccess } from "@/lib/auth";
-import { can } from "@/lib/access";
 import { followUpDue, formatDay, todayMv } from "@/lib/contact-notes";
 import { FIRST_MONTH, addMonths, cleanMonth, monthLabel, monthStart, summarise, thisMonth } from "@/lib/organiser-work";
 import { smsReady } from "@/lib/sms";
@@ -19,8 +18,7 @@ const MONTHS = 6;
 
 /** For the office: how many members each organiser reached or tried each month, and the tasks given to them. */
 export default async function OrganisersWork({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
-  const user = await requireAccess("members", PAGE);
-  const edit = can(user, "membersEdit");
+  await requireAccess("organisers", PAGE);
   const now = new Date(), today = todayMv(now), current = thisMonth(now);
   const month = cleanMonth((await searchParams).month, now);
   const months = Array.from({ length: MONTHS }, (_, i) => addMonths(month, i - MONTHS + 1)).filter((m) => m >= FIRST_MONTH);
@@ -93,17 +91,17 @@ export default async function OrganisersWork({ searchParams }: { searchParams: P
 
       <Card id="tasks" className="scroll-mt-24">
         <CardHeader title={`Open tasks (${open.length})`} desc="Organisers see these at the top of “My members” and mark them as done." />
-        <TaskList tasks={open} today={today} edit={edit} empty="No open tasks." />
-        {done.length > 0 && <details className="border-t border-line px-5 py-3"><summary className="cursor-pointer text-sm font-semibold text-brand-700">Finished in the last 90 days ({done.length})</summary><div className="-mx-5 mt-2"><TaskList tasks={done} today={today} edit={edit} empty="" /></div></details>}
+        <TaskList tasks={open} today={today} empty="No open tasks." />
+        {done.length > 0 && <details className="border-t border-line px-5 py-3"><summary className="cursor-pointer text-sm font-semibold text-brand-700">Finished in the last 90 days ({done.length})</summary><div className="-mx-5 mt-2"><TaskList tasks={done} today={today} empty="" /></div></details>}
       </Card>
 
-      {edit && organisers.length > 0 && <Card id="new-task"><CardHeader title="Give a task" desc="Each organiser you tick gets their own copy to finish." /><div className="p-5"><TaskForm organisers={organisers.map((o) => ({ id: o.id, name: o.fullName }))} today={today} sms={sms} /></div></Card>}
+      {organisers.length > 0 && <Card id="new-task"><CardHeader title="Give a task" desc="Each organiser you tick gets their own copy to finish." /><div className="p-5"><TaskForm organisers={organisers.map((o) => ({ id: o.id, name: o.fullName }))} today={today} sms={sms} /></div></Card>}
     </div>
   );
 }
 
 type TaskRow = { id: string; title: string; details: string | null; dueOn: string | null; createdAt: Date; createdByName: string; doneAt: Date | null; doneNote: string | null; organiser: { fullName: string; isOrganiser: boolean } };
-function TaskList({ tasks, today, edit, empty }: { tasks: TaskRow[]; today: string; edit: boolean; empty: string }) {
+function TaskList({ tasks, today, empty }: { tasks: TaskRow[]; today: string; empty: string }) {
   return (
     <ul className="divide-y divide-line text-sm">
       {tasks.map((t) => (
@@ -115,7 +113,7 @@ function TaskList({ tasks, today, edit, empty }: { tasks: TaskRow[]; today: stri
             {t.doneNote && <p className="whitespace-pre-wrap">Organiser&apos;s note: {t.doneNote}</p>}
             <p className="text-xs text-muted">{t.organiser.fullName}{!t.organiser.isOrganiser && " (no longer an organiser)"} · given {formatDate(t.createdAt)} by {t.createdByName}</p>
           </div>
-          {edit && <form action={deleteTask}><input type="hidden" name="id" value={t.id} /><SubmitButton size="sm" variant="ghost" className="text-red-600" confirm={`Delete “${t.title}” for ${t.organiser.fullName}?`} aria-label={`Delete ${t.title} for ${t.organiser.fullName}`}><Trash2 className="size-4" /></SubmitButton></form>}
+          <form action={deleteTask}><input type="hidden" name="id" value={t.id} /><SubmitButton size="sm" variant="ghost" className="text-red-600" confirm={`Delete “${t.title}” for ${t.organiser.fullName}?`} aria-label={`Delete ${t.title} for ${t.organiser.fullName}`}><Trash2 className="size-4" /></SubmitButton></form>
         </li>
       ))}
       {tasks.length === 0 && empty && <li className="px-5 py-4 text-muted">{empty}</li>}
