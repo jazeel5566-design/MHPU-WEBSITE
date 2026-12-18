@@ -13,6 +13,7 @@ import { Badge, Card, CardHeader, Notice, PageHeader, StatusBadge, buttonClass }
 import { SubmitButton } from "@/components/submit-button";
 import { GroupMemberPicker } from "@/components/admin/group-member-picker";
 import { AssignMembers } from "@/components/admin/assign-members";
+import { ExpandCard } from "@/components/admin/expand-card";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Organisers" };
@@ -64,26 +65,22 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
         const of = (k: ContactResult) => latest.filter((n) => hasResult(n.result, k)).length;
         const due = latest.filter((n) => followUpDue(n, todayMv(now))).length;
         return (
-          <Card key={o.id} id={`o-${o.id}`} className="scroll-mt-24">
-            <CardHeader
-              title={`${o.fullName} (${rows.length} member${rows.length === 1 ? "" : "s"})`}
-              desc={`${o.membershipNo} · ${o.employer} · ${o.phone}${owing.length ? ` · ${owing.length} owe ${mvr(owing.reduce((a, r) => a + r.owed.amount, 0))} in total` : ""}`}
-              action={edit ? (
-                <form action={removeOrganiser}><input type="hidden" name="id" value={o.id} />
-                  <SubmitButton size="sm" variant="ghost" className="text-red-600" confirm={`Stop ${o.fullName} being an organiser? Their ${rows.length} members will have no organiser.`}><UserX className="size-4" /> Stop being organiser</SubmitButton>
-                </form>) : undefined}
-            />
-            {(!o.userId || o.status !== "ACTIVE") && (
-              <div className="border-b border-line px-5 py-3"><Notice tone="amber">{!o.userId ? "No portal login yet, so they can't see “My members” until an admin creates one." : `Their membership is ${o.status.toLowerCase()}, so “My members” is hidden from them until they are active again.`}</Notice></div>
-            )}
-            {rows.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-2.5 text-sm">
-                <span className="font-semibold">{latest.length} of {rows.length} contacted or tried</span>
-                {of("NEEDS_HELP") > 0 && <Badge tone="amber">{of("NEEDS_HELP")} need{of("NEEDS_HELP") === 1 ? "s" : ""} help</Badge>}
-                {of("WRONG_NUMBER") > 0 && <Badge tone="red">{of("WRONG_NUMBER")} wrong number{of("WRONG_NUMBER") === 1 ? "" : "s"}</Badge>}
-                {due > 0 && <Badge>{due} follow-up{due === 1 ? "" : "s"} due</Badge>}
-              </div>
-            )}
+          <ExpandCard key={o.id} id={`o-${o.id}`} openNow={!!sp.saved && sp.to === o.id}
+            title={`${o.fullName} (${rows.length} member${rows.length === 1 ? "" : "s"})`}
+            desc={`${o.membershipNo} · ${o.employer} · ${o.phone}${owing.length ? ` · ${owing.length} owe ${mvr(owing.reduce((a, r) => a + r.owed.amount, 0))} in total` : ""}`}
+            summary={<>
+              {(!o.userId || o.status !== "ACTIVE") && (
+                <div className="border-t border-line px-5 py-3"><Notice tone="amber">{!o.userId ? "No portal login yet, so they can't see “My members” until an admin creates one." : `Their membership is ${o.status.toLowerCase()}, so “My members” is hidden from them until they are active again.`}</Notice></div>
+              )}
+              {rows.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-2.5 text-sm">
+                  <span className="font-semibold">{latest.length} of {rows.length} contacted or tried</span>
+                  {of("NEEDS_HELP") > 0 && <Badge tone="amber">{of("NEEDS_HELP")} need{of("NEEDS_HELP") === 1 ? "s" : ""} help</Badge>}
+                  {of("WRONG_NUMBER") > 0 && <Badge tone="red">{of("WRONG_NUMBER")} wrong number{of("WRONG_NUMBER") === 1 ? "" : "s"}</Badge>}
+                  {due > 0 && <Badge>{due} follow-up{due === 1 ? "" : "s"} due</Badge>}
+                </div>
+              )}
+            </>}>
             <ul className="divide-y divide-line text-sm">
               {rows.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2">
@@ -101,11 +98,13 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
               {rows.length === 0 && <li className="px-5 py-3 text-muted">No members assigned yet.</li>}
             </ul>
             {edit && (
-              <div className="border-t border-line px-5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3">
                 <Link href={`/admin/members/organisers?to=${o.id}#assign`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700"><UserPlus className="size-4" /> Add members</Link>
+                <form action={removeOrganiser}><input type="hidden" name="id" value={o.id} />
+                  <SubmitButton size="sm" variant="ghost" className="text-red-600" confirm={`Stop ${o.fullName} being an organiser? Their ${rows.length} members will have no organiser.`}><UserX className="size-4" /> Stop being organiser</SubmitButton></form>
               </div>
             )}
-          </Card>
+          </ExpandCard>
         );
       })}
 
