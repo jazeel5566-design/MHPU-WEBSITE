@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, UserMinus, UserX } from "lucide-react";
+import { ArrowLeft, UserMinus, UserPlus, UserX } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAccess } from "@/lib/auth";
 import { can } from "@/lib/access";
@@ -10,11 +10,12 @@ import { addOrganiser, removeOrganiser, assignToOrganiser, unassignFromOrganiser
 import { Badge, Card, CardHeader, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { GroupMemberPicker } from "@/components/admin/group-member-picker";
+import { AssignMembers } from "@/components/admin/assign-members";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Organisers" };
 
-export default async function Organisers({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
+export default async function Organisers({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; to?: string }> }) {
   const user = await requireAccess("members", "/admin/members/organisers");
   const sp = await searchParams;
   const edit = can(user, "membersEdit");
@@ -32,10 +33,8 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
     },
   });
   const pickable = edit
-    ? await db.member.findMany({ where: { status: { not: "RESIGNED" } }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true, membershipNo: true, employer: true, status: true, isOrganiser: true, organiserId: true } })
+    ? await db.member.findMany({ where: { status: { not: "RESIGNED" } }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true, membershipNo: true, employer: true, atoll: true, profession: true, status: true, isOrganiser: true, organiserId: true } })
     : [];
-  const nameOf = new Map(organisers.map((o) => [o.id, o.fullName]));
-  const toPick = (m: (typeof pickable)[number]) => ({ id: m.id, name: m.fullName, no: m.membershipNo, employer: m.employer + (m.organiserId ? ` · now with ${nameOf.get(m.organiserId) ?? "another organiser"}` : ""), active: m.status === "ACTIVE" });
 
   return (
     <div className="space-y-6">
@@ -43,6 +42,16 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
       <PageHeader title="Organisers" desc="Members who follow up a list of members. An organiser signs in as a member and sees “My members”: each member's status, paid-until date, dues owed and phone number. Only the members assigned here — nobody else." />
       {sp.error && <Notice tone="red">{sp.error}</Notice>}
       {sp.saved && <Notice>{sp.saved}</Notice>}
+
+      {edit && organisers.length > 0 && (
+        <Card id="assign" className="scroll-mt-24">
+          <CardHeader title="Assign members" desc="Filter by workplace, atoll or profession (tick as many of each as you need), tick the members, then assign them. The same workplace can be spelled in different ways, so look for every spelling." />
+          {/* A fresh key after each save clears the ticks. */}
+          <AssignMembers key={now.getTime()} action={assignToOrganiser} initialOrganiser={organisers.some((o) => o.id === sp.to) ? sp.to : ""}
+            organisers={organisers.map((o) => ({ id: o.id, name: o.fullName, no: o.membershipNo }))}
+            members={pickable.map((m) => ({ id: m.id, name: m.fullName, no: m.membershipNo, employer: m.employer, atoll: m.atoll, profession: m.profession, status: m.status, organiserId: m.organiserId }))} />
+        </Card>
+      )}
 
       {organisers.length === 0 && <Card className="p-5 text-sm text-muted">No organisers yet.{edit && " Choose one below."}</Card>}
       {organisers.map((o) => {
@@ -77,10 +86,8 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
               {rows.length === 0 && <li className="px-5 py-3 text-muted">No members assigned yet.</li>}
             </ul>
             {edit && (
-              <div className="border-t border-line p-4 md:max-w-xl">
-                <GroupMemberPicker groupId={o.id} groupName={o.fullName} action={assignToOrganiser}
-                  emptyText="No match (their own members and the organiser aren't listed)."
-                  members={pickable.filter((m) => m.id !== o.id && m.organiserId !== o.id).map(toPick)} />
+              <div className="border-t border-line px-5 py-3">
+                <Link href={`/admin/members/organisers?to=${o.id}#assign`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700"><UserPlus className="size-4" /> Add members</Link>
               </div>
             )}
           </Card>
@@ -93,7 +100,7 @@ export default async function Organisers({ searchParams }: { searchParams: Promi
           <div className="p-4 md:max-w-xl">
             <GroupMemberPicker groupId="" groupName="organisers" action={addOrganiser} single title="Member" button="Make organiser"
               emptyText="No match (only active members who aren't organisers yet are listed)."
-              members={pickable.filter((m) => !m.isOrganiser && m.status === "ACTIVE").map((m) => ({ ...toPick(m), employer: m.employer }))} />
+              members={pickable.filter((m) => !m.isOrganiser && m.status === "ACTIVE").map((m) => ({ id: m.id, name: m.fullName, no: m.membershipNo, employer: m.employer, active: true }))} />
           </div>
         </Card>
       )}
