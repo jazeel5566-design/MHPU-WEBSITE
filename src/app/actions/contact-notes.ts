@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireActiveMember } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { optStr, str } from "@/lib/utils";
-import { CONTACT_RESULTS, EDIT_HOURS, MAX_REMARKS, canStillEdit, isDay, todayMv, validResults } from "@/lib/contact-notes";
+import { CONTACT_RESULTS, EDIT_HOURS, EMPTY_NOTE, MAX_REMARKS, canStillEdit, isDay, todayMv } from "@/lib/contact-notes";
 
 export type NoteState = { ok?: boolean; error?: string };
 
@@ -40,8 +40,7 @@ export async function saveContactNote(fd: FormData): Promise<NoteState> {
   const who = await organiserOf(memberId);
   if (!who) return { error: NOT_YOURS };
 
-  if (!picked.length) return { error: "Choose what happened. You can pick more than one." };
-  if (!validResults(picked)) return { error: "Those choices don't go together. “No answer” can't be combined with “Reached” or “Will pay”." };
+  if (!result && !remarks) return { error: EMPTY_NOTE };
   if (remarks && remarks.length > MAX_REMARKS) return { error: `Keep the remarks under ${MAX_REMARKS} characters.` };
   if (followUpOn && followUpOn !== own?.note.followUpOn) {
     if (!isDay(followUpOn)) return { error: "That follow-up date isn't valid." };
@@ -54,7 +53,7 @@ export async function saveContactNote(fd: FormData): Promise<NoteState> {
     ? await db.contactNote.update({ where: { id: own.note.id }, data: { ...data, editedAt: new Date() } })
     : await db.contactNote.create({ data: { ...data, memberId, authorId: who.organiser.id, authorName: who.organiser.fullName } });
   // The remarks themselves stay out of the audit log.
-  await audit(who.user.id, own ? "contact_note_edit" : "contact_note_add", "Member", memberId, `${saved.id}: ${result}`);
+  await audit(who.user.id, own ? "contact_note_edit" : "contact_note_add", "Member", memberId, `${saved.id}: ${result || "remarks only"}`);
   revalidatePath("/members/organiser");
   return { ok: true };
 }

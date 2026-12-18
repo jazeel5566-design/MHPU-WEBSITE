@@ -1,8 +1,8 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Mail } from "lucide-react";
 import {
-  approveApplication, updateMember, recordPayment, resetPassword, staffReply, createBallot,
+  approveApplication, updateMember, recordPayment, resetPassword, emailLoginDetails, staffReply, createBallot,
   saveAffiliate, createStaff, saveSettings, startDuesCollection, stopDuesCollection, type AState,
 } from "@/app/actions/admin";
 import { ATOLLS, LEGACY_PROFESSIONS, MEMBER_STATUSES, PROFESSIONS, ROLE_LABELS, ROLES } from "@/lib/constants";
@@ -107,6 +107,20 @@ export function PaymentForm({ memberId, dues, registrationFee }: { memberId: str
       <Field label="Reference"><Input name="reference" /></Field>
       {reg && <p className="text-xs text-slate-500">Records the registration fee only: no dues months are added. An inactive member becomes active.</p>}
       <SubmitButton size="sm">Record payment</SubmitButton>
+    </form>
+  );
+}
+
+/** Email the member their username and a new temporary password. */
+export function EmailLoginForm({ memberId, to, lastSent }: { memberId: string; to: string | null; lastSent: string | null }) {
+  const [state, action] = useActionState<AState, FormData>(emailLoginDetails, {});
+  return (
+    <form action={action} className="space-y-3">
+      <Result state={state} />
+      <input type="hidden" name="memberId" value={memberId} />
+      <p className="text-sm text-muted">{to ? <>Sends their username and a new temporary password to <span className="break-all font-semibold text-ink">{to}</span>. Their current password keeps working until they use the new one.</> : "No email address for this member. Add one under Member details to send their login details."}</p>
+      {lastSent && <p className="text-xs text-muted">Last sent from here: {lastSent}</p>}
+      <SubmitButton size="sm" disabled={to ? undefined : true} pendingText="Sending…" confirm={`Email login details to ${to}?`}><Mail className="size-4" /> Email login details</SubmitButton>
     </form>
   );
 }

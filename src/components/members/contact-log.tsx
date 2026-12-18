@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { Check, NotebookPen, Pencil, Trash2 } from "lucide-react";
 import { deleteContactNote, saveContactNote } from "@/app/actions/contact-notes";
-import { CONTACT_RESULTS, MAX_REMARKS, formatDay, resultsOf, toggleResult } from "@/lib/contact-notes";
+import { CONTACT_RESULTS, EMPTY_NOTE, MAX_REMARKS, formatDay, resultsOf } from "@/lib/contact-notes";
 import { ContactResults } from "@/components/contact-results";
 import { Input, Notice, Textarea, buttonClass } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -68,8 +68,8 @@ function NoteForm({ memberId, memberName, note, today, close }: { memberId: stri
       // Sent by hand (not a form action) so nothing typed is lost if saving fails.
       onSubmit={(e) => {
         e.preventDefault();
-        if (!picked.length) { setError("Choose what happened. You can pick more than one."); return; }
         const fd = new FormData(e.currentTarget);
+        if (!picked.length && !String(fd.get("remarks") ?? "").trim()) { setError(EMPTY_NOTE); return; }
         start(async () => {
           try {
             const r = await saveContactNote(fd);
@@ -82,16 +82,16 @@ function NoteForm({ memberId, memberName, note, today, close }: { memberId: stri
       <input type="hidden" name={note ? "id" : "memberId"} value={note ? note.id : memberId} />
       {error && <Notice tone="red">{error}</Notice>}
       <fieldset>
-        <legend className="text-sm font-medium">What happened? <span className="font-normal text-muted">Pick all that apply</span></legend>
+        <legend className="text-sm font-medium">What happened? <span className="font-normal text-muted">Pick all that apply, or just write a remark</span></legend>
         <div className="mt-1.5 flex flex-wrap gap-2">
           {CONTACT_RESULTS.map((r) => (
             <label key={r.key} className={cn("cursor-pointer rounded-full px-3.5 py-2 text-sm font-semibold ring-1 has-[:focus-visible]:ring-4", picked.includes(r.key) ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-ink ring-line hover:ring-brand-400")}>
-              <input type="checkbox" name="result" value={r.key} checked={picked.includes(r.key)} onChange={() => { setError(""); setPicked((s) => toggleResult(s, r.key)); }} className="sr-only" />{picked.includes(r.key) && <Check className="me-1 inline size-4" aria-hidden />}{r.label}
+              <input type="checkbox" name="result" value={r.key} checked={picked.includes(r.key)} onChange={() => { setError(""); setPicked((s) => (s.includes(r.key) ? s.filter((k) => k !== r.key) : [...s, r.key])); }} className="sr-only" />{picked.includes(r.key) && <Check className="me-1 inline size-4" aria-hidden />}{r.label}
             </label>
           ))}
         </div>
       </fieldset>
-      <label className="block text-sm font-medium">Remarks (optional)
+      <label className="block text-sm font-medium">Remarks
         <Textarea name="remarks" dir="auto" rows={3} maxLength={MAX_REMARKS} defaultValue={note?.remarks ?? ""} placeholder="e.g. Will pay after the 25th" className="mixed-script mt-1" />
         <span className="mt-1 block text-xs font-normal text-muted">Only write about contact and dues, not health or personal matters. For a problem at work, ask the member to open a case under “My cases”. The union office can read these notes.</span>
       </label>

@@ -16,20 +16,15 @@ export const CONTACT_RESULTS = [
 export type ContactResult = (typeof CONTACT_RESULTS)[number]["key"];
 
 
-/** An entry can have several results, stored as "REACHED,WILL_PAY". Returned in the order of the list above. */
+/** An entry can have several results, stored as "REACHED,WILL_PAY", or none ("") when it only has remarks. Returned in the order of the list above. */
 export const resultsOf = (stored: string) => {
   const keys = stored.split(",");
   return CONTACT_RESULTS.filter((r) => keys.includes(r.key));
 };
 export const hasResult = (stored: string, key: ContactResult) => stored.split(",").includes(key);
 
-/** "No answer" can't go with having spoken to them; everything else combines. */
-const clashes = (a: string, b: string) => (a === "NO_ANSWER" && (b === "REACHED" || b === "WILL_PAY")) || (b === "NO_ANSWER" && (a === "REACHED" || a === "WILL_PAY"));
-/** Tick or untick a result; ticking clears any that contradict it. */
-export const toggleResult = (picked: string[], key: string) => (picked.includes(key) ? picked.filter((k) => k !== key) : [...picked.filter((k) => !clashes(k, key)), key]);
-export const validResults = (keys: string[]) => keys.length > 0 && keys.every((k) => CONTACT_RESULTS.some((r) => r.key === k)) && !keys.some((a) => keys.some((b) => clashes(a, b)));
-
 export const MAX_REMARKS = 1000;
+export const EMPTY_NOTE = "Pick what happened, or write a remark.";
 /** How long organisers can correct or delete their own entry. */
 export const EDIT_HOURS = 24;
 

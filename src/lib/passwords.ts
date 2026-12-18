@@ -10,3 +10,6 @@ export function tempPassword() {
 
 /** How long an emailed "forgot password" password works. */
 export const RESET_HOURS = 24;
+
+/** How long a password works when the office emails login details (Admin → a member's record). */
+export const LOGIN_DETAILS_DAYS = 7;

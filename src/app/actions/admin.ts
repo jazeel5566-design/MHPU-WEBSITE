@@ -1,7 +1,9 @@
 "use server";
 import bcrypt from "bcryptjs";
 import { addExtraProfession } from "@/lib/professions";
-import { tempPassword } from "@/lib/passwords";
+import { LOGIN_DETAILS_DAYS, tempPassword } from "@/lib/passwords";
+import { realEmail } from "@/lib/event-invites";
+import { hit, siteUrl } from "@/lib/security";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -250,6 +252,40 @@ export async function resetPassword(_: AState, fd: FormData): Promise<AState> {
   await db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(pw, 10), sessionVersion: { increment: 1 }, mustChangePassword: true, resetPasswordHash: null, resetPasswordExpires: null } });
   await audit(admin.id, "password_reset", "User", userId);
   return { ok: true, message: "Temporary password created. Share it securely:", tempPassword: `${u.email} / ${pw}` };
+}
+
+/**
+ * Email a member their sign-in details with a new temporary password. Stored like "Forgot password":
+ * the password they have now keeps working until the emailed one is used, so a lost email locks nobody out.
+ */
+export async function emailLoginDetails(_: AState, fd: FormData): Promise<AState> {
+  const admin = await requireAdmin("/admin");
+  const m = await db.member.findUnique({ where: { id: str(fd, "memberId") }, select: { id: true, fullName: true, membershipNo: true, email: true, user: { select: { id: true, email: true, active: true } } } });
+  if (!m?.user) return { error: "This member has no login account." };
+  if (!m.user.active) return { error: "This login is switched off because the member is suspended or resigned. Change their status first." };
+  const to = realEmail(m.user.email) ? m.user.email.trim() : realEmail(m.email) ? m.email.trim() : null;
+  if (!to) return { error: "There's no email address for this member. Add one under Member details and save, then try again." };
+  const limit = await hit(`login-details:${m.user.id}`, 3, 60 * 60);
+  if (!limit.ok) return { error: `Login details were already sent to this member 3 times in the last hour. Try again in ${limit.retryAfterMin} minutes.` };
+
+  const pw = tempPassword();
+  await db.user.update({ where: { id: m.user.id }, data: { resetPasswordHash: await bcrypt.hash(pw, 10), resetPasswordExpires: new Date(Date.now() + LOGIN_DETAILS_DAYS * 864e5) } });
+  const site = await siteUrl();
+  const r = await sendEmail({
+    to, name: m.fullName, subject: "Your MHPU login details", tag: "login-details",
+    paragraphs: [
+      `Dear ${m.fullName},`,
+      "Here are your login details for the MHPU member portal.",
+      `**Sign in at:** ${site}/login\n**Username:** ${m.membershipNo}${to.toLowerCase() === m.user.email.trim().toLowerCase() ? " (or this email address)" : ""}\n**Temporary password:** ${pw}`,
+      `After signing in you'll be asked to choose your own password. Please keep it private.`,
+      `This temporary password works for ${LOGIN_DETAILS_DAYS} days. If you already have a password, it still works until you use this one. If this one has expired, choose "Forgot your password?" on the sign-in page.`,
+      "Maldives Health Professionals Union\ninfo@mhpu.org",
+    ],
+  });
+  await audit(admin.id, r.ok ? "login_details_emailed" : "login_details_email_failed", "User", m.user.id, r.ok ? `${m.membershipNo} → ${to}` : `${m.membershipNo} · ${r.error}`);
+  if (!r.ok) return { error: `The email could not be sent (${r.error}). Their current password still works.` };
+  revalidatePath(`/admin/members/${m.id}`);
+  return { ok: true, message: `Login details emailed to ${to}.` };
 }
 
 // ─── Cases ──────────────────────────────────────────────────────────
