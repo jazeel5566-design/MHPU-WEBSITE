@@ -29,7 +29,7 @@ export async function addOrganiser(fd: FormData) {
     await audit(user.id, "organiser_add", "Member", m!.id, m!.membershipNo);
   }
   refresh();
-  back(msg("saved", `${m!.fullName} is now an organiser. Add their members below.`), `#o-${m!.id}`);
+  back(msg("saved", `${m!.fullName} is now an organiser. Choose their members below.`) + `&to=${m!.id}`, "#assign");
 }
 
 /** Stop someone being an organiser. Their members are left without an organiser. */
@@ -54,13 +54,13 @@ export async function assignToOrganiser(fd: FormData) {
   const o = await db.member.findUnique({ where: { id }, select: { id: true, fullName: true, isOrganiser: true } });
   if (!o?.isOrganiser) back(msg("error", "Organiser not found."));
   const ids = [...new Set(fd.getAll("memberIds").map(String).filter((x) => x && x !== id))];
-  if (!ids.length) back(msg("error", "Search for a member and pick them first."), `#o-${id}`);
+  if (!ids.length) back(msg("error", "Tick the members to assign first."), "#assign");
   const found = await db.member.findMany({ where: { id: { in: ids } }, select: { id: true, membershipNo: true, organiserId: true } });
   const moved = found.filter((m) => m.organiserId && m.organiserId !== id).length;
   await db.member.updateMany({ where: { id: { in: found.map((m) => m.id) } }, data: { organiserId: id } });
   await audit(user.id, "organiser_assign", "Member", id, `${o!.fullName}: +${found.map((m) => m.membershipNo).join(", ")}`);
   refresh();
-  back(msg("saved", `${o!.fullName}: ${found.length} added${moved ? ` (${moved} moved from another organiser)` : ""}`), `#o-${id}`);
+  back(msg("saved", `${o!.fullName}: ${found.length} added${moved ? ` (${moved} moved from another organiser)` : ""}`) + `&to=${id}`, `#o-${id}`);
 }
 
 export async function unassignFromOrganiser(fd: FormData) {
