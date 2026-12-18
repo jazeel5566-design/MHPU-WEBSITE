@@ -23,7 +23,7 @@ const FILTERS = [
 
 /**
  * For organisers: the members assigned to them (Admin → Members → Organisers), with each one's
- * status, paid-until date, dues owed and payments waiting for approval, and the contact log
+ * job title, profession, status, paid-until date, dues owed and payments waiting for approval, and the contact log
  * (including entries by an earlier organiser). Nobody else's records.
  */
 export default async function MyMembers({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
@@ -39,7 +39,7 @@ export default async function MyMembers({ searchParams }: { searchParams: Promis
     where: { organiserId: member.id },
     orderBy: { fullName: "asc" },
     select: {
-      id: true, fullName: true, membershipNo: true, employer: true, phone: true, status: true, duesPaidUntil: true, joinedAt: true, profession: true,
+      id: true, fullName: true, membershipNo: true, employer: true, phone: true, status: true, duesPaidUntil: true, joinedAt: true, role: true, profession: true,
       duesSubmissions: { where: { status: "PENDING" }, select: { amount: true } },
       contactNotes: { orderBy: { createdAt: "desc" } },
     },
@@ -90,6 +90,8 @@ export default async function MyMembers({ searchParams }: { searchParams: Promis
                   <div className="min-w-0">
                     <div className="font-semibold">{m.fullName}</div>
                     <div className="text-xs text-muted">{m.membershipNo} · {m.employer}</div>
+                    <div className="mt-0.5 text-xs text-muted">Job title: <span className="font-medium text-ink">{m.role?.trim() || "not recorded"}</span></div>
+                    <div className="text-xs text-muted">Profession: <span className="font-medium text-ink">{m.profession.trim() || "not recorded"}</span></div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <StatusBadge status={m.status} />
                       {m.owed.amount > 0 && <Badge tone="amber">Owes {mvr(m.owed.amount)} · {m.owed.months} month{m.owed.months > 1 ? "s" : ""}</Badge>}
