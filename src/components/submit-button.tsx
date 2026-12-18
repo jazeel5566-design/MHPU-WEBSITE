@@ -10,12 +10,12 @@ type Props = ComponentProps<"button"> & {
   confirm?: string;
 };
 
-export function SubmitButton({ variant, size, className, children, pendingText, confirm, onClick, ...props }: Props) {
+export function SubmitButton({ variant, size, className, children, pendingText, confirm, onClick, disabled, ...props }: Props) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
-      disabled={pending}
+      disabled={pending || disabled}
       className={buttonClass(variant, size, className)}
       onClick={(e) => {
         if (confirm && !window.confirm(confirm)) e.preventDefault();

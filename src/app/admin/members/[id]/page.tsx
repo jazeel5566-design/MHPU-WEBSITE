@@ -10,12 +10,13 @@ import { formatDay } from "@/lib/contact-notes";
 import { ContactResults } from "@/components/contact-results";
 import { formatDate, formatDateTime, mvr } from "@/lib/utils";
 import { Card, CardHeader, PageHeader, StatusBadge } from "@/components/ui";
-import { MemberEditForm, PaymentForm, ResetPasswordForm } from "@/components/admin/forms";
+import { MemberEditForm, PaymentForm, ResetPasswordForm, EmailLoginForm } from "@/components/admin/forms";
 import { deleteMember, markReviewed } from "@/app/actions/admin";
 import { SubmitButton } from "@/components/submit-button";
 import { Notice } from "@/components/ui";
 import { Trash2, ClipboardCheck, FileText, ExternalLink } from "lucide-react";
 import { can, isAdmin as isAdminUser } from "@/lib/access";
+import { realEmail } from "@/lib/event-invites";
 import { canUploadIdCopy, canViewIdCopy, memberIdCopy } from "@/lib/member-id";
 import { IdCopyForm } from "@/components/admin/id-copy-form";
 
@@ -30,6 +31,8 @@ export default async function MemberDetail({ params, searchParams }: { params: P
   ]);
   if (!m) notFound();
   const isAdmin = isAdminUser(user);
+  const loginTo = m.user ? [m.user.email, m.email].find((e) => realEmail(e))?.trim() ?? null : null;
+  const lastSent = isAdmin && m.user ? await db.auditLog.findFirst({ where: { action: "login_details_emailed", entityId: m.user.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }) : null;
   const canEdit = can(user, "membersEdit"); // Administrator and Treasurer, or a role with this access
   const canSeeId = canViewIdCopy(user);
   const idCopy = canSeeId ? await memberIdCopy(m.id) : null;
@@ -117,7 +120,10 @@ export default async function MemberDetail({ params, searchParams }: { params: P
               {m.payments.length === 0 && <li className="px-5 py-4 text-muted">No payments.</li>}
             </ul>
           </Card>
-          {isAdmin && m.user && <Card><CardHeader title="Portal login" desc={m.user.role === "MEMBER" ? m.user.email : `${m.user.email} · staff login (${ROLE_LABELS[m.user.role as Role] ?? m.user.role}), linked in Staff & roles`} /><div className="p-5"><ResetPasswordForm userId={m.user.id} /></div></Card>}
+          {isAdmin && m.user && <Card><CardHeader title="Portal login" desc={m.user.role === "MEMBER" ? m.user.email : `${m.user.email} · staff login (${ROLE_LABELS[m.user.role as Role] ?? m.user.role}), linked in Staff & roles`} />
+            <div className="p-5"><EmailLoginForm key={loginTo} memberId={m.id} to={loginTo} lastSent={lastSent ? formatDateTime(lastSent.createdAt) : null} /></div>
+            <div className="border-t border-line p-5"><p className="mb-3 text-sm text-muted">Or make a new password to give them yourself, by phone for example. Their current one stops working.</p><ResetPasswordForm userId={m.user.id} /></div>
+          </Card>}
           {isAdmin && (
             <Card className="border-red-200">
               <CardHeader title="Delete member" desc="Removes the member record, portal login, cases, dues history, event RSVPs and ballot votes. To keep their history, set Status to Resigned instead." />
