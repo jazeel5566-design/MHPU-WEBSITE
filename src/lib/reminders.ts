@@ -59,17 +59,19 @@ export async function findReminderCandidates(siteUrl: string): Promise<ReminderC
   return out;
 }
 
-export async function sendDueReminders(siteUrl: string, sentById: string | null = null) {
+/** Send today's reminders. Message Owl paces sends (50 a minute): reminders that don't fit
+ *  before `deadline` are left for the next run (they aren't logged, so they're picked up again). */
+export async function sendDueReminders(siteUrl: string, sentById: string | null = null, deadline?: number) {
   const s = await getSettings();
-  if (s.remindersEnabled !== "true" || s.smsEnabled !== "true") return { skipped: "Reminders or SMS are switched off", sent: 0, failed: 0 };
+  if (s.remindersEnabled !== "true" || s.smsEnabled !== "true") return { skipped: "Reminders or SMS are switched off", sent: 0, failed: 0, deferred: 0 };
   const list = await findReminderCandidates(siteUrl);
   const batchId = `reminders-${new Date().toISOString().slice(0, 10)}`;
-  let sent = 0, failed = 0;
+  let sent = 0, failed = 0, deferred = 0;
   for (const c of list) {
-    const r = await sendSms({ to: c.phone, body: c.body, kind: c.kind, memberId: c.memberId, sentById, batchId });
-    if (r.ok) sent++; else failed++;
+    const r = await sendSms({ to: c.phone, body: c.body, kind: c.kind, memberId: c.memberId, sentById, batchId, deadline });
+    if (r.ok) sent++; else if (r.status === "DEFERRED") deferred++; else failed++;
   }
-  return { sent, failed };
+  return { sent, failed, deferred };
 }
 
 /** Re-check online payments that were started but never confirmed (e.g. the member closed the tab). */
