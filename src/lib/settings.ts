@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS = {
   reminderDaysBefore: "3",
   reminderRepeatDays: "14",
   reminderMaxOverdue: "3",
+  reminderMonthlyText: "MHPU: Your union dues for {month} are not paid yet. Please log in at {site} and pay under Dues & payments. Help: {hotline}",
   reminderUpcomingText: "MHPU: Dear {name}, your union dues ({membershipNo}) are due on {dueDate}. Pay online at {payLink} or contact us on {hotline}.",
   reminderOverdueText: "MHPU: Dear {name}, your union dues ({membershipNo}) are overdue since {dueDate}. Please pay at {payLink} to stay in good standing. Help: {hotline}.",
   alertEnabled: "false",

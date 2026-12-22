@@ -19,6 +19,8 @@ type Props = {
   includeInactive: boolean;
   emailedAt: string | null;
   emailedCount: number;
+  /** SMS is set up: offer to text the invited members too. */
+  sms?: boolean;
 };
 
 const AUDIENCES = [
@@ -136,6 +138,12 @@ export function EventAudience({ options, ...init }: Props) {
           <span>Email the invited members when I save
             <span className="block text-xs font-normal text-muted">Sent only if the event is published. The email has the date, place and (for online meetings) the join link. Our email service sends up to 300 emails a day.</span></span>
         </label>)}
+        {!init.emailedAt && init.sms && (
+          <label className="mt-3 flex items-start gap-2 text-sm font-medium">
+            <input type="checkbox" name="notifySms" className="mt-0.5 accent-brand-700" />
+            <span>Also send an SMS to the invited members
+              <span className="block text-xs font-normal text-muted">Says when it is and asks them to log in to the website and join the meeting. Sent only if the event is published. Each SMS is charged.</span></span>
+          </label>)}
         {withEmail > 300 && <p className="mt-2 text-xs font-semibold text-amber-700">That&apos;s more than 300 emails: some may not go out today.</p>}
       </div>
     </div>

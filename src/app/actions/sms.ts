@@ -80,16 +80,16 @@ export async function checkSmsConnection(_: SmsState): Promise<SmsState> {
 export async function previewReminders(_: SmsState): Promise<SmsState> {
   await requireAccess("sms", "/admin");
   const list = await findReminderCandidates(await siteUrl());
-  const up = list.filter((c) => c.kind === "DUES_UPCOMING").length;
-  return { count: list.length, message: `${up} “due soon” and ${list.length - up} “overdue” reminders would go out today.`, sample: list[0]?.body };
+  return { count: list.length, message: list.length ? `${list.length} member${list.length === 1 ? "" : "s"} haven't paid this month's dues and haven't had this month's reminder yet.` : "Nobody to remind: everyone has paid, has no mobile number, or already had this month's reminder (or dues collection hasn't started yet).", sample: list[0]?.body };
 }
 
 export async function sendRemindersNow(_: SmsState): Promise<SmsState> {
   const started = Date.now();
   const admin = await requireAccess("sms", "/admin");
-  const r = await sendDueReminders(await siteUrl(), admin.id, started + 270_000);
+  const r = await sendDueReminders(await siteUrl(), admin.id, started + 270_000, { now: true });
   await audit(admin.id, "reminders_run", "SmsMessage", undefined, JSON.stringify(r));
   revalidatePath("/admin/sms");
   if ("skipped" in r && r.skipped) return { error: `${r.skipped}. Switch them on in Site settings first.` };
+  if (!r.sent && !r.failed && !r.deferred) return { ok: true, message: "Nobody to remind right now." };
   return { ok: true, message: `Reminders sent: ${r.sent}${r.failed ? `, failed: ${r.failed}` : ""}.${r.deferred ? ` ${r.deferred} more didn't fit in this run (Message Owl allows 50 a minute): press Send again in a minute, or they go out with tomorrow morning's run.` : ""}` };
 }

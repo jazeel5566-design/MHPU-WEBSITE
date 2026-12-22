@@ -57,8 +57,8 @@ export function ReminderPanel() {
       {run.error && <Notice tone="red">{run.error}</Notice>}
       {run.ok && <Notice>{run.message}</Notice>}
       <div className="flex flex-wrap gap-2">
-        <Button formAction={prevAction} variant="outline" type="submit"><Eye className="size-4" /> Who would get one today?</Button>
-        <SubmitButton formAction={runAction} variant="secondary" confirm="Send today's dues reminders now? (They also go out automatically every morning.)"><BellRing className="size-4" /> Send reminders now</SubmitButton>
+        <Button formAction={prevAction} variant="outline" type="submit"><Eye className="size-4" /> Who would get one?</Button>
+        <SubmitButton formAction={runAction} variant="secondary" confirm="Send this month's dues reminder now to everyone who hasn't paid? (It also goes out automatically on the 3rd.)"><BellRing className="size-4" /> Send reminders now</SubmitButton>
       </div>
     </form>
   );

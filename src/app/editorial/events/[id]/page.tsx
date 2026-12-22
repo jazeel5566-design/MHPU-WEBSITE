@@ -1,3 +1,4 @@
+import { smsReady } from "@/lib/sms";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CircleStop, Download, NotebookPen, Trash2 } from "lucide-react";
@@ -28,7 +29,7 @@ export default async function EditEvent({ params, searchParams }: { params: Prom
     <div>
       <Link href="/editorial/events" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4 rtl:rotate-180" /> Events</Link>
       <PageHeader title={e.title} actions={<form action={deleteEvent}><input type="hidden" name="id" value={e.id} /><SubmitButton variant="ghost" className="text-red-600" confirm="Delete this event?"><Trash2 className="size-4" /> Delete</SubmitButton></form>} />
-      <EventForm options={options} savedMsg={sp.saved ? ["Event created.", sp.mail].filter(Boolean).join(" ") : undefined}
+      <EventForm options={options} sms={await smsReady()} savedMsg={sp.saved ? ["Event created.", sp.mail].filter(Boolean).join(" ") : undefined}
         e={{ ...e, startsAt: toLocalInput(e.startsAt) ?? "", endsAt: toLocalInput(e.endsAt), emailedAt: e.emailedAt?.toISOString() ?? null }} />
       <NotifyPanel kind="event" id={e.id} className="mt-6" />
 

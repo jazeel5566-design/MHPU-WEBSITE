@@ -82,7 +82,7 @@ export function MemberEditForm({ m, affiliates, readOnly, extraProfessions = [] 
   );
 }
 
-export function PaymentForm({ memberId, dues, registrationFee }: { memberId: string; dues: number; registrationFee: number }) {
+export function PaymentForm({ memberId, dues, registrationFee, smsTo }: { memberId: string; dues: number; registrationFee: number; smsTo?: string | null }) {
   const [state, action] = useActionState<AState, FormData>(recordPayment, {});
   const [kind, setKind] = useState<"dues" | "registration">("dues");
   const ref = useRef<HTMLFormElement>(null);
@@ -106,6 +106,7 @@ export function PaymentForm({ memberId, dues, registrationFee }: { memberId: str
       </div>
       <Field label="Reference"><Input name="reference" /></Field>
       {reg && <p className="text-xs text-slate-500">Records the registration fee only: no dues months are added. An inactive member becomes active.</p>}
+      {!reg && smsTo && <Checkbox name="thank" defaultChecked label={`Send a thank-you SMS to ${smsTo}`} />}
       <SubmitButton size="sm">Record payment</SubmitButton>
     </form>
   );
@@ -125,12 +126,13 @@ export function EmailLoginForm({ memberId, to, lastSent }: { memberId: string; t
   );
 }
 
-export function ResetPasswordForm({ userId }: { userId: string }) {
+export function ResetPasswordForm({ userId, smsTo }: { userId: string; smsTo?: string | null }) {
   const [state, action] = useActionState<AState, FormData>(resetPassword, {});
   return (
     <form action={action} className="space-y-3">
       <Result state={state} />
       <input type="hidden" name="userId" value={userId} />
+      {smsTo && <Checkbox name="sms" defaultChecked label={`Send the new password to the member by SMS (${smsTo})`} />}
       <SubmitButton size="sm" variant="outline" confirm="Generate a new temporary password? The old one will stop working."><KeyRound className="size-4" /> Reset password</SubmitButton>
     </form>
   );
@@ -227,7 +229,7 @@ export function DuesCollectionForm({ on, startDate }: { on: boolean; startDate: 
       <Result state={state} />
       <form action={action} className="flex flex-wrap items-end gap-3">
         <Field label="Dues collection starts on" required><Input type="date" name="startDate" defaultValue={startDate} required className="h-10 py-2" /></Field>
-        <div className="pb-2"><Checkbox name="reminders" defaultChecked label="Send SMS reminders 3 days before" /></div>
+        <div className="pb-2"><Checkbox name="reminders" defaultChecked label="Send SMS reminders on the 3rd of each month" /></div>
         <SubmitButton confirm={on ? "Change the date dues collection starts for all members?" : "Start collecting dues from ALL members from this date? Members who don't pay stay 'Not active'."}>
           {on ? "Update start date" : "Start dues collection for all members"}
         </SubmitButton>
@@ -333,15 +335,9 @@ export function SettingsForm({ s, env }: { s: Settings; env: { bml: boolean; bml
 
       <section className="space-y-4 rounded-2xl border border-line p-5">
         <h2 className="font-bold">Automatic dues reminders</h2>
-        <Checkbox name="remindersEnabled" defaultChecked={s.remindersEnabled === "true"} label="Send dues reminders by SMS automatically every morning (needs SMS switched on)" />
+        <Checkbox name="remindersEnabled" defaultChecked={s.remindersEnabled === "true"} label="Send a dues reminder by SMS on the 3rd of every month to members who haven't paid (needs SMS switched on)" />
         {!env.cron && <p className="text-xs text-amber-700">The daily schedule needs CRON_SECRET set in Vercel. Until then you can still send reminders manually from the SMS page.</p>}
-        <div className="grid gap-4 sm:grid-cols-3">
-          <F k="reminderDaysBefore" label="Remind this many days before dues are due" />
-          <F k="reminderRepeatDays" label="Repeat overdue reminders every (days)" />
-          <F k="reminderMaxOverdue" label="Maximum overdue reminders" />
-        </div>
-        <Field label="“Due soon” message" hint="Placeholders: {name} {membershipNo} {dueDate} {payLink} {hotline}"><Textarea name="reminderUpcomingText" defaultValue={s.reminderUpcomingText} rows={2} /></Field>
-        <Field label="“Overdue” message"><Textarea name="reminderOverdueText" defaultValue={s.reminderOverdueText} rows={2} /></Field>
+        <Field label="Monthly reminder message" hint="Placeholders: {month} {site} {payLink} {hotline}. Keep it the same for everyone (no {name}) so it goes out in one send; adding {name} or {membershipNo} sends one by one, about 45 a minute."><Textarea name="reminderMonthlyText" defaultValue={s.reminderMonthlyText} rows={3} /></Field>
       </section>
 
       <SubmitButton size="lg">Save settings</SubmitButton>

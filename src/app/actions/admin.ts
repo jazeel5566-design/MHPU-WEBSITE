@@ -15,13 +15,16 @@ import { ATOLLS, ROLES, ROLE_LABELS, STAFF_ROLES } from "@/lib/constants";
 import { removeApplicationFiles, saveIdDocument, saveImage } from "@/lib/storage";
 import { memberIdCopy } from "@/lib/member-id";
 import { SITE_PHOTOS, settingKey, type SitePhotoKey } from "@/lib/site-photos";
-import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
+import { duesBase, duesCollection, statusAfterPayment, thankYouSms } from "@/lib/dues";
 import { unionNumberFor } from "@/lib/unions";
 import { sendEmail } from "@/lib/email";
+import { smsLoginDetails, usernameOf } from "@/lib/login-sms";
+import { sendSms, smsReady } from "@/lib/sms";
 import { aliasesOf, pickUnion, workplaceKey } from "@/lib/workplace";
 import { AREAS, AREA_KEYS, EDITABLE_ROLES, areasOfRole, defaultAreasOf, isAdmin } from "@/lib/access";
 import { ROLE_ACCESS_KEY, getRoleAccess } from "@/lib/staff-access";
 import { fromLocalInput } from "@/lib/dates";
+import { firstReminderDay } from "@/lib/reminder-days";
 
 export type AState = { ok?: boolean; error?: string; message?: string; tempPassword?: string };
 
@@ -100,15 +103,18 @@ export async function approveApplication(_: AState, fd: FormData): Promise<AStat
     }
     await tx.application.update({ where: { id: app.id }, data: { status: "APPROVED", reviewedAt: new Date(), receivedBy: admin.name, memberId: member.id, reviewNote: optStr(fd, "note") } });
     const u = union.affiliateId ? await tx.affiliate.findUnique({ where: { id: union.affiliateId }, select: { name: true } }) : null;
-    return { duesPaidUntil, months, union: u ? { name: u.name, no: union.unionMemberNo } : null };
+    return { memberId: member.id, duesPaidUntil, months, union: u ? { name: u.name, no: union.unionMemberNo } : null };
   });
   await audit(admin.id, "application_approve", "Application", app.id, `${app.fullName} → ${membershipNo}`);
   const mail = await sendApprovalEmail(app, membershipNo, pw, paid, collection.start);
   await audit(admin.id, mail.ok ? "approval_email_sent" : "approval_email_failed", "Application", app.id, mail.ok ? app.email : mail.error);
   // No revalidate here: the list would re-render and remove this card before the
   // admin has copied the temporary password. The "Done" link refreshes the list.
-  const emailNote = mail.ok ? `The login details were emailed to ${app.email}.` : `The email could not be sent (${mail.error}). Share these login details securely:`;
-  return { ok: true, message: `${app.fullName} approved as ${membershipNo}. ${emailNote}`, tempPassword: `${membershipNo} / ${pw}` };
+  const sms = await smsLoginDetails({ phone: app.phone, username: membershipNo, password: pw, welcome: true, memberId: paid.memberId, sentById: admin.id });
+  if (sms.sent || sms.why !== "SMS isn't switched on") await audit(admin.id, sms.sent ? "approval_sms_sent" : "approval_sms_failed", "Application", app.id, sms.sent ? sms.to : sms.why);
+  const emailNote = mail.ok ? `The login details were emailed to ${app.email}` : `The email could not be sent (${mail.error})`;
+  const smsNote = sms.sent ? ` and sent by SMS to ${sms.to}.` : sms.why === "SMS isn't switched on" ? "." : `. No SMS was sent (${sms.why}).`;
+  return { ok: true, message: `${app.fullName} approved as ${membershipNo}. ${emailNote}${smsNote}${mail.ok || sms.sent ? "" : " Share these login details securely:"}`, tempPassword: `${membershipNo} / ${pw}` };
 }
 
 export async function rejectApplication(fd: FormData) {
@@ -239,8 +245,13 @@ export async function recordPayment(_: AState, fd: FormData): Promise<AState> {
     db.member.update({ where: { id: memberId }, data: { duesPaidUntil: base, status: statusAfterPayment(m.status) } }),
   ]);
   await audit(admin.id, "payment_record", "Member", memberId, `MVR ${amount}`);
+  let thanked = "";
+  if (fd.get("thank") === "on" && (await smsReady())) {
+    const r = await sendSms({ to: m.phone, kind: "PAYMENT_RECEIPT", memberId, sentById: admin.id, body: thankYouSms(amount, months, base) });
+    thanked = r.ok ? " A thank-you SMS was sent." : ` The thank-you SMS wasn't sent (${r.error}).`;
+  }
   revalidatePath(`/admin/members/${memberId}`);
-  return { ok: true, message: `Payment recorded. Dues now paid until ${base.toLocaleDateString("en-GB")}.` };
+  return { ok: true, message: `Payment recorded. Dues now paid until ${base.toLocaleDateString("en-GB")}.${thanked}` };
 }
 
 export async function resetPassword(_: AState, fd: FormData): Promise<AState> {
@@ -251,7 +262,16 @@ export async function resetPassword(_: AState, fd: FormData): Promise<AState> {
   const pw = tempPassword();
   await db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(pw, 10), sessionVersion: { increment: 1 }, mustChangePassword: true, resetPasswordHash: null, resetPasswordExpires: null } });
   await audit(admin.id, "password_reset", "User", userId);
-  return { ok: true, message: "Temporary password created. Share it securely:", tempPassword: `${u.email} / ${pw}` };
+  const who = await usernameOf(userId);
+  const username = who?.username ?? u.email;
+  if (fd.get("sms") === "on" && who) {
+    const limit = await hit(`login-sms:${userId}`, 3, 60 * 60);
+    const sms = limit.ok ? await smsLoginDetails({ phone: who.phone, username, password: pw, welcome: false, memberId: who.memberId, sentById: admin.id }) : { sent: false as const, why: "3 SMS already sent to this member in the last hour" };
+    await audit(admin.id, sms.sent ? "password_sms_sent" : "password_sms_failed", "User", userId, sms.sent ? sms.to : sms.why);
+    if (sms.sent) return { ok: true, message: `New temporary password created and sent by SMS to ${sms.to}. Their old password no longer works.` };
+    return { ok: true, message: `New temporary password created, but the SMS wasn't sent (${sms.why}). Share it securely:`, tempPassword: `${username} / ${pw}` };
+  }
+  return { ok: true, message: "Temporary password created. Share it securely:", tempPassword: `${username} / ${pw}` };
 }
 
 /**
@@ -648,7 +668,7 @@ export async function saveSettings(_: AState, fd: FormData): Promise<AState> {
 
 const setSetting = (key: string, value: string) => db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
 
-/** Start collecting dues from every member from a chosen date. Reminders go out `reminderDaysBefore` (3) days ahead. */
+/** Start collecting dues from every member from a chosen date. Reminders go out on the 3rd of each month to members who haven't paid. */
 export async function startDuesCollection(_: AState, fd: FormData): Promise<AState> {
   const admin = await requireAdmin("/admin");
   const date = str(fd, "startDate");
@@ -663,8 +683,8 @@ export async function startDuesCollection(_: AState, fd: FormData): Promise<ASta
   ]);
   await audit(admin.id, "dues_collection_start", "Setting", "duesStartDate", `${date}${reminders ? " · reminders on" : ""}`);
   revalidatePath("/", "layout");
-  const smsDay = new Date(start.getTime() - 3 * 864e5);
-  return { ok: true, message: `Dues collection starts on ${start.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} for all members.${reminders ? ` Reminder SMS go out on the morning of ${smsDay <= new Date() ? "the next daily run (or use “Send reminders now” on the SMS page)" : smsDay.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.` : ""}` };
+  const smsDay = firstReminderDay(start);
+  return { ok: true, message: `Dues collection starts on ${start.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} for all members.${reminders ? ` Reminder SMS go out on the 3rd of every month to members who haven't paid, starting ${smsDay.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.` : ""}` };
 }
 
 export async function stopDuesCollection() {

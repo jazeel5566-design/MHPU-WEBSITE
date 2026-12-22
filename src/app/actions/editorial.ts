@@ -305,6 +305,17 @@ export async function saveEvent(_: EState, fd: FormData): Promise<EState> {
         : r.sent ? `Invitation emailed to ${r.sent} member${r.sent === 1 ? "" : "s"}.` + (r.noEmail ? ` ${r.noEmail} have no email address.` : "") : "Nobody to email: none of the invited members has an email address.";
     }
   }
+  if (fd.get("notifySms") === "on") {
+    const { deliver, notifyItem } = await import("@/lib/notify");
+    const item = e.published ? await notifyItem("event", e.id) : null;
+    if (!item || item.notYet) mail = [mail, "No SMS sent: the event isn't published yet."].filter(Boolean).join(" ");
+    else {
+      const r = await deliver({ where: item.where, channels: { email: false, sms: true }, subject: "", paragraphs: [], sms: item.sms!, tag: "event-sms", sentById: user.id });
+      await audit(user.id, "event_sms", "Event", e.id, `${r.smsSent} sent, ${r.smsFailed} failed`);
+      if (r.smsSent || r.smsFailed) await db.notification.create({ data: { kind: "event", itemId: e.id, title: e.title, smsSent: r.smsSent, smsFailed: r.smsFailed, sentById: user.id, sentByName: user.name } });
+      mail = [mail, r.smsSent ? `SMS sent to ${r.smsSent} member${r.smsSent === 1 ? "" : "s"}.${r.smsFailed ? ` ${r.smsFailed} failed (see the SMS log).` : ""}` : r.smsFailed ? `The SMS couldn't be sent (${r.smsFailed} failed, see the SMS log).` : "No SMS sent: none of the invited members has a mobile number (or SMS is switched off)."].filter(Boolean).join(" ");
+    }
+  }
   revalidateContent();
   if (!id) redirect(`/editorial/events/${e.id}?saved=1${mail ? "&mail=" + encodeURIComponent(mail) : ""}`);
   return { ok: true, message: ["Event saved.", mail].filter(Boolean).join(" ") };

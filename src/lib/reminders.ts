@@ -1,77 +1,55 @@
 import "server-only";
 import { db } from "./db";
 import { getSettings } from "./settings";
-import { duesCollectionOf, owedFrom } from "./dues";
-import { fillTemplate, sendSms } from "./sms";
+import { PAYING_STATUSES, collecting, duesCollectionOf, owedFrom } from "./dues";
+import { isReminderDay, monthName, monthStart } from "./reminder-days";
+import { fillTemplate, sendBulk, sendSms } from "./sms";
 import { normaliseMvMobile } from "./phone";
 import { checkWithProvider, markIntentPaid, supportsSavedCards, chargeSavedCard } from "./payments";
 
 const DAY = 864e5;
-const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-export type ReminderCandidate = { memberId: string; name: string; phone: string; kind: "DUES_UPCOMING" | "DUES_OVERDUE"; dueDate: Date; body: string };
+export type ReminderCandidate = { memberId: string; name: string; phone: string; body: string };
 
 /**
- * Who should get a dues reminder today:
- *  - UPCOMING: dues fall due within `reminderDaysBefore` days, and no upcoming reminder
- *    has been sent for this due date yet.
- *  - OVERDUE: dues are past due (members who never paid count from 14 days after joining),
- *    the last overdue reminder was ≥ `reminderRepeatDays` ago, and fewer than
- *    `reminderMaxOverdue` overdue reminders have been sent since the due date.
+ * Who gets this month's dues reminder: members who pay dues (not students, suspended or resigned)
+ * whose dues aren't paid for now, with a mobile number, who haven't had this month's reminder yet.
+ * Nothing until dues collection has started.
  */
-export async function findReminderCandidates(siteUrl: string): Promise<ReminderCandidate[]> {
+export async function findReminderCandidates(siteUrl: string, now = new Date()): Promise<ReminderCandidate[]> {
   const s = await getSettings();
-  const now = new Date();
-  const before = Math.max(1, Number(s.reminderDaysBefore) || 3);
-  const repeat = Math.max(1, Number(s.reminderRepeatDays) || 14);
-  const maxOverdue = Math.max(0, Number(s.reminderMaxOverdue) || 3);
-  // Nothing to remind about until an admin has started dues collection.
   const dues = duesCollectionOf(s);
-  if (!dues.on) return [];
-  const start = dues.start;
-  // Members who are not active yet (never paid) are reminded too — paying is how they become active.
-  const PAYING = { in: ["ACTIVE", "INACTIVE"] };
+  if (!collecting(dues, now)) return [];
   const members = await db.member.findMany({
-    where: { status: PAYING, duesPaidUntil: { lte: new Date(now.getTime() + before * DAY) } },
-    select: { id: true, fullName: true, phone: true, membershipNo: true, duesPaidUntil: true, joinedAt: true, profession: true, autopay: true },
+    where: { status: { in: PAYING_STATUSES }, NOT: { profession: "Student" }, OR: [{ duesPaidUntil: null }, { duesPaidUntil: { lt: now } }] },
+    select: { id: true, fullName: true, phone: true, membershipNo: true, duesPaidUntil: true, joinedAt: true },
+    orderBy: { membershipNo: "asc" },
   });
-  const neverPaid = await db.member.findMany({
-    where: { status: PAYING, duesPaidUntil: null, joinedAt: { lte: new Date(now.getTime() - 14 * DAY) }, NOT: { profession: "Student" } },
-    select: { id: true, fullName: true, phone: true, membershipNo: true, duesPaidUntil: true, joinedAt: true, profession: true, autopay: true },
-  });
+  const done = new Set((await db.smsMessage.findMany({ where: { kind: "DUES_MONTHLY", status: { in: ["SENT", "TEST"] }, createdAt: { gte: monthStart(now) }, memberId: { not: null } }, select: { memberId: true }, distinct: ["memberId"] })).map((r) => r.memberId));
+  const phones = new Set<string>();
+  const vars = { month: monthName(now), payLink: `${siteUrl}/members/dues`, site: siteUrl.replace(/^https?:\/\//, ""), hotline: s.hotline };
   const out: ReminderCandidate[] = [];
-  for (const m of [...members, ...neverPaid]) {
-    if (!normaliseMvMobile(m.phone)) continue;
-    const due = m.duesPaidUntil ?? new Date(owedFrom(m.joinedAt, start).getTime() + (start && start > m.joinedAt ? 0 : 14 * DAY));
-    if (due.getTime() > now.getTime() + before * DAY) continue; // not due soon (e.g. dues haven't started yet)
-    const vars = { name: m.fullName.split(" ")[0], membershipNo: m.membershipNo, dueDate: fmt(due), payLink: `${siteUrl}/members/dues`, hotline: s.hotline };
-    if (due > now) {
-      if (m.autopay && s.paymentsEnabled === "true") continue; // auto-pay handles it (charge or pay link)
-      const already = await db.smsMessage.count({ where: { memberId: m.id, kind: "DUES_UPCOMING", status: { in: ["SENT", "TEST"] }, createdAt: { gte: new Date(due.getTime() - (before + 1) * DAY) } } });
-      if (!already) out.push({ memberId: m.id, name: m.fullName, phone: m.phone, kind: "DUES_UPCOMING", dueDate: due, body: fillTemplate(s.reminderUpcomingText, vars) });
-    } else {
-      const sent = await db.smsMessage.findMany({ where: { memberId: m.id, kind: "DUES_OVERDUE", status: { in: ["SENT", "TEST"] }, createdAt: { gte: due } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
-      if (sent.length >= maxOverdue) continue;
-      if (sent[0] && now.getTime() - sent[0].createdAt.getTime() < repeat * DAY) continue;
-      out.push({ memberId: m.id, name: m.fullName, phone: m.phone, kind: "DUES_OVERDUE", dueDate: due, body: fillTemplate(s.reminderOverdueText, vars) });
-    }
+  for (const m of members) {
+    const phone = normaliseMvMobile(m.phone);
+    if (!phone || done.has(m.id) || phones.has(phone)) continue;
+    if (!m.duesPaidUntil && owedFrom(m.joinedAt, dues.start) > now) continue;
+    phones.add(phone);
+    out.push({ memberId: m.id, name: m.fullName, phone, body: fillTemplate(s.reminderMonthlyText, { ...vars, name: m.fullName.split(" ")[0], fullName: m.fullName, membershipNo: m.membershipNo }) });
   }
   return out;
 }
 
-/** Send today's reminders. Message Owl paces sends (50 a minute): reminders that don't fit
- *  before `deadline` are left for the next run (they aren't logged, so they're picked up again). */
-export async function sendDueReminders(siteUrl: string, sentById: string | null = null, deadline?: number) {
+/** Send this month's reminders. Automatic runs only send on the 3rd (and the next two days, to catch up);
+ *  `now: true` (the SMS page button) sends today. The same text to everyone goes as one send;
+ *  personalised texts are paced, and any not sent before `deadline` go with the next run. */
+export async function sendDueReminders(siteUrl: string, sentById: string | null = null, deadline?: number, opts: { now?: boolean } = {}) {
   const s = await getSettings();
   if (s.remindersEnabled !== "true" || s.smsEnabled !== "true") return { skipped: "Reminders or SMS are switched off", sent: 0, failed: 0, deferred: 0 };
+  if (!opts.now && !isReminderDay()) return { notToday: true, sent: 0, failed: 0, deferred: 0 };
   const list = await findReminderCandidates(siteUrl);
-  const batchId = `reminders-${new Date().toISOString().slice(0, 10)}`;
-  let sent = 0, failed = 0, deferred = 0;
-  for (const c of list) {
-    const r = await sendSms({ to: c.phone, body: c.body, kind: c.kind, memberId: c.memberId, sentById, batchId, deadline });
-    if (r.ok) sent++; else if (r.status === "DEFERRED") deferred++; else failed++;
-  }
-  return { sent, failed, deferred };
+  if (!list.length) return { sent: 0, failed: 0, deferred: 0 };
+  const r = await sendBulk(list.map((c) => ({ to: c.phone, body: c.body, memberId: c.memberId })), { kind: "DUES_MONTHLY", sentById, batchId: `reminders-${new Date().toISOString().slice(0, 7)}`, deadline });
+  return { sent: r.sent + r.test, failed: r.failed, deferred: r.deferred };
 }
 
 /** Re-check online payments that were started but never confirmed (e.g. the member closed the tab). */

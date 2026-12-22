@@ -8,8 +8,8 @@ import { formLimit } from "@/lib/security";
 import { featureOffError } from "@/lib/features-server";
 import { getSettings } from "@/lib/settings";
 import { saveDuesSlip } from "@/lib/storage";
-import { duesBase, duesCollection, statusAfterPayment } from "@/lib/dues";
-import { sendSms } from "@/lib/sms";
+import { duesBase, duesCollection, statusAfterPayment, thankYouSms } from "@/lib/dues";
+import { sendSms, smsReady } from "@/lib/sms";
 import { MAX_DUES_MONTHS, validDuesMonths } from "@/lib/constants";
 
 export type SlipState = { ok?: boolean; error?: string };
@@ -61,10 +61,7 @@ export async function approveDues(fd: FormData) {
   if (!done) return;
   const { sub, until } = done;
   await audit(staff.id, "dues_approved", "DuesSubmission", id, `${sub.member.membershipNo} MVR ${sub.amount}`);
-  await sendSms({
-    to: sub.member.phone, kind: "PAYMENT_RECEIPT", memberId: sub.memberId, sentById: staff.id,
-    body: `MHPU: Your dues payment of MVR ${sub.amount} (${plural(sub.months)}) is approved. Paid until ${until.toLocaleDateString("en-GB")}. Thank you!`,
-  }).catch(() => {});
+  if (await smsReady()) await sendSms({ to: sub.member.phone, kind: "PAYMENT_RECEIPT", memberId: sub.memberId, sentById: staff.id, body: thankYouSms(sub.amount, sub.months, until) }).catch(() => {});
   revalidatePath("/admin", "layout");
 }
 
@@ -78,7 +75,7 @@ export async function rejectDues(fd: FormData) {
   if (!sub || sub.status !== "PENDING") return;
   await db.duesSubmission.update({ where: { id }, data: { status: "REJECTED", reviewNote: note, reviewedById: staff.id, reviewedAt: new Date() } });
   await audit(staff.id, "dues_rejected", "DuesSubmission", id, `${sub.member.membershipNo}: ${note}`);
-  await sendSms({
+  if (await smsReady()) await sendSms({
     to: sub.member.phone, kind: "PAYMENT_RECEIPT", memberId: sub.memberId, sentById: staff.id,
     body: `MHPU: We couldn't approve your dues payment of MVR ${sub.amount}: ${note}. Please check Dues & payments in the member portal or call us.`,
   }).catch(() => {});

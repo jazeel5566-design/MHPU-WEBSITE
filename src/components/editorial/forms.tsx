@@ -49,7 +49,7 @@ export function CampaignForm({ c, savedMsg }: { c: Campaign; savedMsg?: string }
 
 type Ev = { agenda?: string[]; meetingUrl?: string | null; inviteGroups?: string[]; inviteMemberIds?: string[]; includeInactive?: boolean; emailedAt?: string | null; emailedCount?: number; id?: string; title: string; titleDv: string | null; description: string; startsAt: string; endsAt: string | null; location: string; isOnline: boolean; type: string; visibility: string; capacity: number | null; cpdHours: number | null; published: boolean };
 
-export function EventForm({ e, savedMsg, options }: { e: Ev; savedMsg?: string; options: InviteOptions }) {
+export function EventForm({ e, savedMsg, options, sms = false }: { e: Ev; savedMsg?: string; options: InviteOptions; sms?: boolean }) {
   const [state, action] = useActionState<EState, FormData>(saveEvent, savedMsg ? { ok: true, message: savedMsg } : {});
   return (
     <form action={action} className="grid gap-6 lg:grid-cols-[1fr_300px]">
@@ -74,7 +74,7 @@ export function EventForm({ e, savedMsg, options }: { e: Ev; savedMsg?: string; 
         </div>
         <Card className="p-4">
           <h2 className="mb-3 font-bold">Who&apos;s invited</h2>
-          <EventAudience key={e.emailedAt ?? "never"} options={options} visibility={e.visibility} inviteGroups={e.inviteGroups ?? []} inviteMemberIds={e.inviteMemberIds ?? []} includeInactive={e.includeInactive ?? false} emailedAt={e.emailedAt ?? null} emailedCount={e.emailedCount ?? 0} />
+          <EventAudience key={e.emailedAt ?? "never"} options={options} visibility={e.visibility} inviteGroups={e.inviteGroups ?? []} inviteMemberIds={e.inviteMemberIds ?? []} includeInactive={e.includeInactive ?? false} emailedAt={e.emailedAt ?? null} emailedCount={e.emailedCount ?? 0} sms={sms} />
         </Card>
       </div>
       <aside>
