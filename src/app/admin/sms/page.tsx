@@ -4,12 +4,16 @@ import { requireAccess } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, Card, CardHeader, EmptyState, Notice, PageHeader, Table, Td, Th } from "@/components/ui";
-import { SmsComposer, ReminderPanel } from "@/components/admin/sms-forms";
+import { SmsComposer, ReminderPanel, CheckConnection } from "@/components/admin/sms-forms";
+import { providerConfigured } from "@/lib/sms";
 
 export const metadata = { title: "SMS" };
 export const dynamic = "force-dynamic";
 
-const KIND: Record<string, string> = { MANUAL: "Message", DUES_UPCOMING: "Dues due soon", DUES_OVERDUE: "Dues overdue", MEETING: "Meeting", PAYMENT_RECEIPT: "Payment receipt" };
+const KIND: Record<string, string> = { MANUAL: "Message", DUES_UPCOMING: "Dues due soon", DUES_OVERDUE: "Dues overdue", MEETING: "Meeting", PAYMENT_RECEIPT: "Payment receipt", NOTICE: "Notify members" };
+
+// Server actions on this page (sending SMS, reminders) can take minutes: Message Owl allows 50 sends a minute.
+export const maxDuration = 300;
 
 export default async function SmsPage() {
   await requireAccess("sms", "/admin");
@@ -20,12 +24,14 @@ export default async function SmsPage() {
     db.smsMessage.findMany({ include: { member: { select: { id: true, fullName: true } } }, orderBy: { createdAt: "desc" }, take: 100 }),
     db.smsMessage.count({ where: { status: "SENT", createdAt: { gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1) } } }),
   ]);
-  const testMode = s.smsProvider !== "DHIRAAGU";
+  const testMode = s.smsProvider !== "DHIRAAGU" && s.smsProvider !== "MSGOWL";
   return (
     <div className="space-y-6">
       <PageHeader title="SMS" desc={`Send messages to members and manage automatic dues reminders. ${monthCount} SMS sent this month.`} />
       {s.smsEnabled !== "true" ? <Notice tone="amber">SMS is switched off. Turn it on in <Link href="/admin/settings#integrations" className="font-semibold underline">Site settings → SMS</Link>.</Notice>
-        : testMode ? <Notice tone="amber">Test mode: messages are logged below but not actually sent. Switch the provider to Dhiraagu in Site settings when your Bulk SMS account is ready.</Notice> : null}
+        : testMode ? <Notice tone="amber">Test mode: messages are logged below but not actually sent. Switch the provider to Message Owl in Site settings when your account and sender name are ready.</Notice> : null}
+      {!testMode && !providerConfigured(s.smsProvider) && <Notice tone="red">{s.smsProvider === "MSGOWL" ? "Message Owl is chosen, but its key and sender name aren't in Vercel yet (MSGOWL_API_KEY and MSGOWL_SENDER_ID), so nothing can be sent." : "Dhiraagu is chosen, but its login isn't in Vercel yet, so nothing can be sent."}</Notice>}
+      {s.smsProvider === "MSGOWL" && <Card><CardHeader title="Message Owl connection" desc="Checks the key and sender name, and shows your balance. Nothing is sent." /><div className="p-5"><CheckConnection /></div></Card>}
       <Card><CardHeader title="Send an SMS" /><div className="p-5"><SmsComposer unions={unions} events={events} testMode={testMode} /></div></Card>
       <Card>
         <CardHeader title="Automatic dues reminders" desc={s.duesCollectionOn !== "true" ? "Waiting — dues collection hasn't been started yet (Financial reports → Dues collection). Nothing is sent until then." : s.remindersEnabled === "true" ? `On — checked every morning at 9:00. “Due soon” goes ${s.reminderDaysBefore} days before; “overdue” repeats every ${s.reminderRepeatDays} days, up to ${s.reminderMaxOverdue} times.` : "Off — turn on in Site settings → Dues reminders."} />

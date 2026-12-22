@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Send, Eye, BellRing } from "lucide-react";
-import { previewSms, sendSmsBatch, previewReminders, sendRemindersNow, type SmsState } from "@/app/actions/sms";
+import { previewSms, sendSmsBatch, previewReminders, sendRemindersNow, checkSmsConnection, type SmsState } from "@/app/actions/sms";
 import { Button, Field, Notice, Select, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { smsSegments } from "@/lib/phone";
@@ -60,6 +60,18 @@ export function ReminderPanel() {
         <Button formAction={prevAction} variant="outline" type="submit"><Eye className="size-4" /> Who would get one today?</Button>
         <SubmitButton formAction={runAction} variant="secondary" confirm="Send today's dues reminders now? (They also go out automatically every morning.)"><BellRing className="size-4" /> Send reminders now</SubmitButton>
       </div>
+    </form>
+  );
+}
+
+/** Try the Message Owl key and sender name (nothing is sent). */
+export function CheckConnection() {
+  const [state, action] = useActionState<SmsState, FormData>(checkSmsConnection, {});
+  return (
+    <form action={action} className="space-y-3">
+      {state.error && <Notice tone="red"><span className="whitespace-pre-line">{state.error}</span></Notice>}
+      {state.ok && <Notice><span className="whitespace-pre-line">{state.message}</span></Notice>}
+      <SubmitButton size="sm" variant="outline" pendingText="Checking…">Check connection</SubmitButton>
     </form>
   );
 }

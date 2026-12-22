@@ -41,7 +41,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const smsDay = dues.start ? new Date(dues.start.getTime() - (Number(s.reminderDaysBefore) || 3) * 864e5) : null;
   const checks: [boolean, string][] = [
     [s.smsEnabled === "true", "SMS switched on (Site settings → SMS)"],
-    [s.smsProvider === "DHIRAAGU", s.smsProvider === "DHIRAAGU" ? "SMS provider: Dhiraagu" : "SMS provider is in test mode: messages are logged, not sent"],
+    [s.smsProvider === "DHIRAAGU" || s.smsProvider === "MSGOWL", s.smsProvider === "MSGOWL" ? "SMS provider: Message Owl" : s.smsProvider === "DHIRAAGU" ? "SMS provider: Dhiraagu" : "SMS provider is in test mode: messages are logged, not sent"],
     [s.remindersEnabled === "true", "Automatic dues reminders switched on"],
     [!!process.env.CRON_SECRET, "Daily job set up (CRON_SECRET) — runs every morning at 9:00"],
     [!(await featureOffError("members.dues")), "“Dues & payments” page switched on (Pages & features)"],

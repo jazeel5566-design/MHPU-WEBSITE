@@ -22,9 +22,9 @@ export const DEFAULT_SETTINGS = {
   // Online payments (keys live in env vars BML_API_KEY / BML_MODE)
   paymentsEnabled: "false",
   paymentProvider: "TEST", // TEST | BML
-  // SMS (credentials live in env vars DHIRAAGU_SMS_USERNAME / DHIRAAGU_SMS_PASSWORD)
+  // SMS (credentials live in env vars: MSGOWL_API_KEY + MSGOWL_SENDER_ID, or DHIRAAGU_SMS_USERNAME + DHIRAAGU_SMS_PASSWORD)
   smsEnabled: "false",
-  smsProvider: "TEST", // TEST | DHIRAAGU
+  smsProvider: "TEST", // TEST | MSGOWL | DHIRAAGU
   // Automatic dues reminders (run daily)
   remindersEnabled: "false",
   reminderDaysBefore: "3",

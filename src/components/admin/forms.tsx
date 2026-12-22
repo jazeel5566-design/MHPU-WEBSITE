@@ -257,7 +257,7 @@ export function StaffForm() {
   );
 }
 
-export function SettingsForm({ s, env }: { s: Settings; env: { bml: boolean; bmlMode: string; dhiraagu: boolean; cron: boolean } }) {
+export function SettingsForm({ s, env }: { s: Settings; env: { bml: boolean; bmlMode: string; dhiraagu: boolean; msgowl: boolean; cron: boolean } }) {
   const [state, action] = useActionState<AState, FormData>(saveSettings, {});
   const F = ({ k, label, hint }: { k: keyof Settings; label: string; hint?: string }) => <Field label={label} hint={hint}><Input name={k} defaultValue={s[k]} dir="auto" /></Field>;
   return (
@@ -321,9 +321,10 @@ export function SettingsForm({ s, env }: { s: Settings; env: { bml: boolean; bml
         <h2 className="font-bold">SMS</h2>
         <Checkbox name="smsEnabled" defaultChecked={s.smsEnabled === "true"} label="Allow sending SMS from the website" />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="SMS provider" hint={env.dhiraagu ? "Dhiraagu credentials found." : "Dhiraagu not configured yet — add DHIRAAGU_SMS_USERNAME and DHIRAAGU_SMS_PASSWORD in Vercel."}>
+          <Field label="SMS provider" hint={`Message Owl: ${env.msgowl ? "key found" : "not set up — add MSGOWL_API_KEY and MSGOWL_SENDER_ID in Vercel"}. Dhiraagu: ${env.dhiraagu ? "credentials found" : "not set up"}.`}>
             <Select name="smsProvider" defaultValue={s.smsProvider}>
               <option value="TEST">Test mode (log only, nothing is sent)</option>
+              <option value="MSGOWL">Message Owl</option>
               <option value="DHIRAAGU">Dhiraagu Bulk SMS</option>
             </Select>
           </Field>
