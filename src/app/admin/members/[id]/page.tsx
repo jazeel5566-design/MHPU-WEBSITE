@@ -19,6 +19,8 @@ import { can, isAdmin as isAdminUser } from "@/lib/access";
 import { realEmail } from "@/lib/event-invites";
 import { canUploadIdCopy, canViewIdCopy, memberIdCopy } from "@/lib/member-id";
 import { IdCopyForm } from "@/components/admin/id-copy-form";
+import { smsReady } from "@/lib/sms";
+import { normaliseMvMobile } from "@/lib/phone";
 
 export default async function MemberDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const user = await requireAccess("members", "/admin");
@@ -31,6 +33,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
   ]);
   if (!m) notFound();
   const isAdmin = isAdminUser(user);
+  const smsTo = (await smsReady()) ? normaliseMvMobile(m.phone) : null;
   const loginTo = m.user ? [m.user.email, m.email].find((e) => realEmail(e))?.trim() ?? null : null;
   const lastSent = isAdmin && m.user ? await db.auditLog.findFirst({ where: { action: "login_details_emailed", entityId: m.user.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }) : null;
   const canEdit = can(user, "membersEdit"); // Administrator and Treasurer, or a role with this access
@@ -112,7 +115,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
               </div>
             )}
           </Card>
-          {canEdit && <Card><CardHeader title="Record a payment" /><div className="p-5"><PaymentForm memberId={m.id} dues={Number(s.monthlyDues) || 100} registrationFee={Number(s.registrationFee) || 100} /></div></Card>}
+          {canEdit && <Card><CardHeader title="Record a payment" /><div className="p-5"><PaymentForm memberId={m.id} dues={Number(s.monthlyDues) || 100} registrationFee={Number(s.registrationFee) || 100} smsTo={smsTo} /></div></Card>}
           <Card>
             <CardHeader title="Payment history" />
             <ul className="divide-y divide-line text-sm">
@@ -122,7 +125,7 @@ export default async function MemberDetail({ params, searchParams }: { params: P
           </Card>
           {isAdmin && m.user && <Card><CardHeader title="Portal login" desc={m.user.role === "MEMBER" ? m.user.email : `${m.user.email} · staff login (${ROLE_LABELS[m.user.role as Role] ?? m.user.role}), linked in Staff & roles`} />
             <div className="p-5"><EmailLoginForm key={loginTo} memberId={m.id} to={loginTo} lastSent={lastSent ? formatDateTime(lastSent.createdAt) : null} /></div>
-            <div className="border-t border-line p-5"><p className="mb-3 text-sm text-muted">Or make a new password to give them yourself, by phone for example. Their current one stops working.</p><ResetPasswordForm userId={m.user.id} /></div>
+            <div className="border-t border-line p-5"><p className="mb-3 text-sm text-muted">Or make a new password now{smsTo ? " and text it to them" : " to give them yourself, by phone for example"}. Their current one stops working.</p><ResetPasswordForm userId={m.user.id} smsTo={smsTo} /></div>
           </Card>}
           {isAdmin && (
             <Card className="border-red-200">

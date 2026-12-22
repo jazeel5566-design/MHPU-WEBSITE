@@ -18,7 +18,7 @@ import { normaliseMvMobile } from "./phone";
  *    Confirm the endpoint with Dhiraagu Business when your Bulk SMS account is opened.
  */
 
-export type SmsKind = "MANUAL" | "DUES_UPCOMING" | "DUES_OVERDUE" | "MEETING" | "PAYMENT_RECEIPT" | "NOTICE";
+export type SmsKind = "MANUAL" | "DUES_UPCOMING" | "DUES_OVERDUE" | "MEETING" | "PAYMENT_RECEIPT" | "NOTICE" | "LOGIN_DETAILS" | "DUES_MONTHLY";
 /** DEFERRED: not tried because the time allowed ran out (not logged, so reminders retry next run). */
 export type SmsResult = { ok: boolean; status: "SENT" | "FAILED" | "TEST" | "DEFERRED"; providerRef?: string; error?: string };
 type Provider = "TEST" | "DHIRAAGU" | "MSGOWL";
@@ -136,11 +136,12 @@ export async function checkMsgOwl(): Promise<{ ok: boolean; lines: string[] }> {
   return { ok: bal.status === 200, lines };
 }
 
-type Log = { to: string; body: string; kind?: SmsKind; memberId?: string | null; sentById?: string | null; batchId?: string };
+/** logBody: what the SMS log keeps instead of the text sent (e.g. with the password hidden). */
+type Log = { to: string; body: string; logBody?: string; kind?: SmsKind; memberId?: string | null; sentById?: string | null; batchId?: string };
 async function logSms(m: Log, provider: Provider, r: SmsResult) {
   if (r.status === "DEFERRED") return;
   await db.smsMessage.create({
-    data: { to: normaliseMvMobile(m.to) ?? m.to, body: m.body, kind: m.kind ?? "MANUAL", status: r.status, provider, providerRef: r.providerRef, error: r.error, memberId: m.memberId ?? null, sentById: m.sentById ?? null, batchId: m.batchId },
+    data: { to: normaliseMvMobile(m.to) ?? m.to, body: m.logBody ?? m.body, kind: m.kind ?? "MANUAL", status: r.status, provider, providerRef: r.providerRef, error: r.error, memberId: m.memberId ?? null, sentById: m.sentById ?? null, batchId: m.batchId },
   });
 }
 

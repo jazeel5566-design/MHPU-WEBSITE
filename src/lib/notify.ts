@@ -39,7 +39,17 @@ export type NotifyItem = {
   who: string;
   /** Why it can't be sent yet (not live). */
   notYet?: string;
+  /** The SMS text, when it isn't the usual "MHPU Label: title. link". */
+  sms?: string;
 };
+
+/** Meeting invitation SMS: when it is, and to log in to the website to join. */
+export function meetingSms(e: { title: string; startsAt: Date; type: string; isOnline: boolean; meetingUrl?: string | null }, site: string) {
+  const title = e.title.length > 60 ? e.title.slice(0, 59).trimEnd() + "…" : e.title;
+  const when = e.startsAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+  const meeting = ["MEETING", "AGM", "WEBINAR"].includes(e.type) || e.isOnline || !!e.meetingUrl;
+  return `MHPU: You are invited to ${title} on ${when}. Please log in at ${site.replace(/^https?:\/\//, "")} and open Events to ${meeting ? "join the meeting" : "see the details"}.`;
+}
 
 const ACTIVE: Prisma.MemberWhereInput = { status: "ACTIVE" };
 const EVERYONE: Prisma.MemberWhereInput = { status: { not: "RESIGNED" } };
@@ -90,6 +100,7 @@ export async function notifyItem(kind: NotifyKind, id: string): Promise<NotifyIt
         label: "Event", title: e.title, lines: [`**When:** ${formatDateTime(e.startsAt)}\n**Where:** ${e.location}`], path: "/members/events", membersOnly: true, where: await invitedMembersWhere(e),
         who: `${e.visibility === "SELECTED" ? "invited members" : "members"} (${e.includeInactive ? "active and not active" : "active only; tick “Include members who are not active” above and save to include the rest"})`,
         notYet: !e.published ? "Publish this event first, then you can notify members here." : over ? "This event is over." : undefined,
+        sms: meetingSms(e, await siteUrl()),
       };
     }
     case "minutes": {
@@ -175,7 +186,7 @@ export async function sendNotification(kind: NotifyKind, id: string, item: Notif
     where: item.where, channels, tag: `notify-${kind}`, sentById: by.id,
     subject: `${item.label}: ${item.title}`,
     paragraphs: [`New from MHPU. ${item.label}: **${item.title}**`, ...item.lines, `${item.membersOnly ? "Sign in with your MHPU login to open it" : "Open it here"}: ${url}`],
-    sms: `MHPU ${item.label}: ${title}. ${url}`,
+    sms: item.sms ?? `MHPU ${item.label}: ${title}. ${url}`,
     // Events keep their full invitation (agenda, join link).
     sendEmail: kind === "event" ? () => emailEventInvitation(id) : undefined,
   });

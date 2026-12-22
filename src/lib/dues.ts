@@ -66,3 +66,8 @@ export function duesOwed(
   const months = Math.max(1, Math.ceil((now.getTime() - from.getTime()) / (30.44 * 864e5)));
   return { months, amount: months * monthly, exempt };
 }
+
+/** The thank-you SMS when a dues payment is approved or recorded. */
+export function thankYouSms(amount: number, months: number, paidUntil: Date) {
+  return `MHPU: Thank you for paying your union dues! We received MVR ${amount} for ${months} month${months > 1 ? "s" : ""}. Your dues are paid until ${paidUntil.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.`;
+}

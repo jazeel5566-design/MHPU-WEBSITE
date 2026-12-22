@@ -10,7 +10,7 @@ import { providerConfigured } from "@/lib/sms";
 export const metadata = { title: "SMS" };
 export const dynamic = "force-dynamic";
 
-const KIND: Record<string, string> = { MANUAL: "Message", DUES_UPCOMING: "Dues due soon", DUES_OVERDUE: "Dues overdue", MEETING: "Meeting", PAYMENT_RECEIPT: "Payment receipt", NOTICE: "Notify members" };
+const KIND: Record<string, string> = { MANUAL: "Message", DUES_UPCOMING: "Dues due soon", DUES_OVERDUE: "Dues overdue", MEETING: "Meeting", PAYMENT_RECEIPT: "Payment receipt", NOTICE: "Notify members", LOGIN_DETAILS: "Login details", DUES_MONTHLY: "Monthly dues reminder" };
 
 // Server actions on this page (sending SMS, reminders) can take minutes: Message Owl allows 50 sends a minute.
 export const maxDuration = 300;
@@ -34,7 +34,7 @@ export default async function SmsPage() {
       {s.smsProvider === "MSGOWL" && <Card><CardHeader title="Message Owl connection" desc="Checks the key and sender name, and shows your balance. Nothing is sent." /><div className="p-5"><CheckConnection /></div></Card>}
       <Card><CardHeader title="Send an SMS" /><div className="p-5"><SmsComposer unions={unions} events={events} testMode={testMode} /></div></Card>
       <Card>
-        <CardHeader title="Automatic dues reminders" desc={s.duesCollectionOn !== "true" ? "Waiting — dues collection hasn't been started yet (Financial reports → Dues collection). Nothing is sent until then." : s.remindersEnabled === "true" ? `On — checked every morning at 9:00. “Due soon” goes ${s.reminderDaysBefore} days before; “overdue” repeats every ${s.reminderRepeatDays} days, up to ${s.reminderMaxOverdue} times.` : "Off — turn on in Site settings → Dues reminders."} />
+        <CardHeader title="Automatic dues reminders" desc={s.duesCollectionOn !== "true" ? "Waiting — dues collection hasn't been started yet (Financial reports → Dues collection). Nothing is sent until then." : s.remindersEnabled === "true" ? "On — at 9:00 am on the 3rd of every month, everyone who hasn't paid their dues gets one reminder (any that didn't go out are sent on the next two mornings)." : "Off — turn on in Site settings → Dues reminders."} />
         <div className="p-5"><ReminderPanel /></div>
       </Card>
       <Card>

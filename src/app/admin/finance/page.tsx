@@ -1,3 +1,4 @@
+import { firstReminderDay } from "@/lib/reminder-days";
 import Link from "next/link";
 import { Download, Wallet, Users, TrendingUp, AlertTriangle } from "lucide-react";
 import { db } from "@/lib/db";
@@ -38,7 +39,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const dues = duesCollectionOf(s);
   const payers = await db.member.findMany({ where: { status: { in: ["ACTIVE", "INACTIVE"] }, NOT: { profession: "Student" } }, select: { phone: true } });
   const reachable = payers.filter((p) => normaliseMvMobile(p.phone)).length;
-  const smsDay = dues.start ? new Date(dues.start.getTime() - (Number(s.reminderDaysBefore) || 3) * 864e5) : null;
+  const smsDay = dues.start ? firstReminderDay(dues.start) : null;
   const checks: [boolean, string][] = [
     [s.smsEnabled === "true", "SMS switched on (Site settings → SMS)"],
     [s.smsProvider === "DHIRAAGU" || s.smsProvider === "MSGOWL", s.smsProvider === "MSGOWL" ? "SMS provider: Message Owl" : s.smsProvider === "DHIRAAGU" ? "SMS provider: Dhiraagu" : "SMS provider is in test mode: messages are logged, not sent"],
@@ -58,7 +59,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <CardHeader title="Dues collection"
           desc={!dues.on ? "Not started — nobody is asked to pay and nobody counts as overdue. Choose a date to start collecting dues from all members."
             : collecting(dues, now) ? `Collecting from all members since ${formatDate(dues.start)}.`
-            : `Starts ${formatDate(dues.start)} for all members. Reminder SMS go out ${smsDay && smsDay > now ? `on ${formatDate(smsDay)} (${s.reminderDaysBefore || 3} days before)` : "at the next daily run"}.`} />
+            : `Starts ${formatDate(dues.start)} for all members. Reminder SMS go out on the 3rd of every month to members who haven't paid${smsDay && smsDay > now ? `, starting ${formatDate(smsDay)}` : ""}.`} />
         <div className="grid gap-6 p-5 lg:grid-cols-2">
           {isAdmin(user) ? <DuesCollectionForm on={dues.on} startDate={s.duesStartDate} /> : <p className="text-sm text-muted">Only administrators can start or change dues collection.</p>}
           <div>
