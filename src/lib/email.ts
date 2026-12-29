@@ -12,10 +12,15 @@ export type EmailResult = { ok: boolean; skipped?: boolean; error?: string; mess
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-/** Plain paragraphs → a simple HTML email. Lines starting with "**" are bold; URLs become links. */
+/**
+ * Plain paragraphs → a simple HTML email. Lines starting with "**" are bold.
+ * Web addresses stay plain text on purpose: Brevo reroutes every <a href> through its click-tracking
+ * domain (sendibt2.com), and when that fails members see "This link is temporarily unavailable".
+ * Gmail, Outlook and phone mail apps still make a plain address tappable, and it goes straight to the site.
+ */
 export function simpleHtml(paragraphs: string[]) {
   const body = paragraphs
-    .map((p) => esc(p).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, "<br>"))
+    .map((p) => esc(p).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>"))
     .map((p) => `<p>${p}</p>`)
     .join("\n");
   return `<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1f2937;max-width:560px">\n${body}\n</body></html>`;

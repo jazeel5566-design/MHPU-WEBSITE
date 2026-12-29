@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getExtraProfessions } from "@/lib/professions";
-import { Download, Search, UsersRound } from "lucide-react";
+import { Download, KeyRound, Search, UsersRound } from "lucide-react";
+import { isAdmin } from "@/lib/access";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAccess } from "@/lib/auth";
@@ -13,7 +14,7 @@ import { Badge, Card, Notice, PageHeader, Select, StatusBadge, Table, Td, Th, bu
 export const dynamic = "force-dynamic";
 
 export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; profession?: string; atoll?: string; dues?: string; page?: string; deleted?: string; union?: string; review?: string }> }) {
-  await requireAccess("members", "/admin");
+  const user = await requireAccess("members", "/admin");
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const take = 25;
@@ -39,7 +40,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
 
   return (
     <div>
-      <PageHeader title="Members" desc={`${total.toLocaleString()} matching members`} actions={<div className="flex flex-wrap gap-2"><Link href="/admin/members/groups" className={buttonClass("outline")}><UsersRound className="size-4" /> Groups</Link><Link href="/admin/members/organisers" className={buttonClass("outline")}><UsersRound className="size-4" /> Organisers</Link><a href={`/api/export/members?${qs}`} className={buttonClass("outline")}><Download className="size-4" /> Export CSV</a></div>} />
+      <PageHeader title="Members" desc={`${total.toLocaleString()} matching members`} actions={<div className="flex flex-wrap gap-2"><Link href="/admin/members/groups" className={buttonClass("outline")}><UsersRound className="size-4" /> Groups</Link><Link href="/admin/members/organisers" className={buttonClass("outline")}><UsersRound className="size-4" /> Organisers</Link>{isAdmin(user) && <Link href="/admin/members/never-signed-in" className={buttonClass("outline")}><KeyRound className="size-4" /> Never signed in</Link>}<a href={`/api/export/members?${qs}`} className={buttonClass("outline")}><Download className="size-4" /> Export CSV</a></div>} />
       {sp.deleted && <div className="mb-4"><Notice>Member deleted: {sp.deleted}</Notice></div>}
       <Card className="mb-4 space-y-3 p-3">
         {/* Search: its own box, looks through all members (filters are cleared). */}
