@@ -19,6 +19,7 @@ import { duesBase, duesCollection, statusAfterPayment, thankYouSms } from "@/lib
 import { unionNumberFor } from "@/lib/unions";
 import { sendEmail } from "@/lib/email";
 import { smsLoginDetails, usernameOf } from "@/lib/login-sms";
+import { loginDetailsEmail } from "@/lib/login-email";
 import { sendSms, smsReady } from "@/lib/sms";
 import { aliasesOf, pickUnion, workplaceKey } from "@/lib/workplace";
 import { AREAS, AREA_KEYS, EDITABLE_ROLES, areasOfRole, defaultAreasOf, isAdmin } from "@/lib/access";
@@ -291,17 +292,8 @@ export async function emailLoginDetails(_: AState, fd: FormData): Promise<AState
   const pw = tempPassword();
   await db.user.update({ where: { id: m.user.id }, data: { resetPasswordHash: await bcrypt.hash(pw, 10), resetPasswordExpires: new Date(Date.now() + LOGIN_DETAILS_DAYS * 864e5) } });
   const site = await siteUrl();
-  const r = await sendEmail({
-    to, name: m.fullName, subject: "Your MHPU login details", tag: "login-details",
-    paragraphs: [
-      `Dear ${m.fullName},`,
-      "Here are your login details for the MHPU member portal.",
-      `**Sign in at:** ${site}/login\n**Username:** ${m.membershipNo}${to.toLowerCase() === m.user.email.trim().toLowerCase() ? " (or this email address)" : ""}\n**Temporary password:** ${pw}`,
-      `After signing in you'll be asked to choose your own password. Please keep it private.`,
-      `This temporary password works for ${LOGIN_DETAILS_DAYS} days. If you already have a password, it still works until you use this one. If this one has expired, choose "Forgot your password?" on the sign-in page.`,
-      "Maldives Health Professionals Union\ninfo@mhpu.org",
-    ],
-  });
+  const mail = loginDetailsEmail({ fullName: m.fullName, membershipNo: m.membershipNo, to, loginEmail: m.user.email, password: pw, site });
+  const r = await sendEmail({ to, name: m.fullName, tag: "login-details", ...mail });
   await audit(admin.id, r.ok ? "login_details_emailed" : "login_details_email_failed", "User", m.user.id, r.ok ? `${m.membershipNo} → ${to}` : `${m.membershipNo} · ${r.error}`);
   if (!r.ok) return { error: `The email could not be sent (${r.error}). Their current password still works.` };
   revalidatePath(`/admin/members/${m.id}`);
