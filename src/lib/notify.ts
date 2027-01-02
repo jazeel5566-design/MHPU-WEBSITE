@@ -39,7 +39,7 @@ export type NotifyItem = {
   who: string;
   /** Why it can't be sent yet (not live). */
   notYet?: string;
-  /** The SMS text, when it isn't the usual "MHPU Label: title. link". */
+  /** The SMS text, when it isn't the usual "Label: title. link". (The sender ID already shows MHPU.) */
   sms?: string;
 };
 
@@ -48,7 +48,7 @@ export function meetingSms(e: { title: string; startsAt: Date; type: string; isO
   const title = e.title.length > 60 ? e.title.slice(0, 59).trimEnd() + "…" : e.title;
   const when = e.startsAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
   const meeting = ["MEETING", "AGM", "WEBINAR"].includes(e.type) || e.isOnline || !!e.meetingUrl;
-  return `MHPU: You are invited to ${title} on ${when}. Please log in at ${site.replace(/^https?:\/\//, "")} and open Events to ${meeting ? "join the meeting" : "see the details"}.`;
+  return `You are invited to ${title} on ${when}. Please log in at ${site.replace(/^https?:\/\//, "")} and open Events to ${meeting ? "join the meeting" : "see the details"}.`;
 }
 
 const ACTIVE: Prisma.MemberWhereInput = { status: "ACTIVE" };
@@ -186,7 +186,7 @@ export async function sendNotification(kind: NotifyKind, id: string, item: Notif
     where: item.where, channels, tag: `notify-${kind}`, sentById: by.id,
     subject: `${item.label}: ${item.title}`,
     paragraphs: [`New from MHPU. ${item.label}: **${item.title}**`, ...item.lines, `${item.membersOnly ? "Sign in with your MHPU login to open it" : "Open it here"}: ${url}`],
-    sms: item.sms ?? `MHPU ${item.label}: ${title}. ${url}`,
+    sms: item.sms ?? `${item.label}: ${title}. ${url}`,
     // Events keep their full invitation (agenda, join link).
     sendEmail: kind === "event" ? () => emailEventInvitation(id) : undefined,
   });

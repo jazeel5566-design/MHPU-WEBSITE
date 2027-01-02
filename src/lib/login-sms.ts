@@ -13,7 +13,7 @@ export async function smsLoginDetails(o: { phone: string | null | undefined; use
   const to = normaliseMvMobile(o.phone);
   if (!to) return { sent: false as const, why: "no valid Maldivian mobile number on file" };
   const site = (await siteUrl()).replace(/^https?:\/\//, "");
-  const head = o.welcome ? "MHPU: Welcome! Your membership is approved." : "MHPU: Your new login details.";
+  const head = o.welcome ? "Welcome! Your MHPU membership is approved." : "Your new MHPU login details.";
   const body = (pw: string) => `${head}\nLogin: ${site}/login\nUsername: ${o.username}\nPassword: ${pw}\nChange it after you log in.`;
   const r = await sendSms({ to, body: body(o.password), logBody: body("(hidden)"), kind: "LOGIN_DETAILS", memberId: o.memberId, sentById: o.sentById });
   return r.ok ? { sent: true as const, to } : { sent: false as const, why: r.error ?? "the SMS could not be sent" };
