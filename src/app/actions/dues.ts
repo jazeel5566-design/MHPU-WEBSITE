@@ -77,7 +77,7 @@ export async function rejectDues(fd: FormData) {
   await audit(staff.id, "dues_rejected", "DuesSubmission", id, `${sub.member.membershipNo}: ${note}`);
   if (await smsReady()) await sendSms({
     to: sub.member.phone, kind: "PAYMENT_RECEIPT", memberId: sub.memberId, sentById: staff.id,
-    body: `MHPU: We couldn't approve your dues payment of MVR ${sub.amount}: ${note}. Please check Dues & payments in the member portal or call us.`,
+    body: `We couldn't approve your dues payment of MVR ${sub.amount}: ${note}. Please check Dues & payments in the member portal or call us.`,
   }).catch(() => {});
   revalidatePath("/admin", "layout");
 }

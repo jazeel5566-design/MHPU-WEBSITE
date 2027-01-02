@@ -88,16 +88,16 @@ export async function runAutopay(siteUrl: string) {
       const r = await chargeSavedCard(intent, m.autopayToken);
       if (r === "PAID") {
         await markIntentPaid(intent.id, provider === "TEST" ? "TEST" : "CARD");
-        await sendSms({ to: m.phone, kind: "PAYMENT_RECEIPT", memberId: m.id, body: `MHPU: Your automatic dues payment of MVR ${intent.amount} (${intent.months} month${intent.months > 1 ? "s" : ""}) was successful. Your dues update once it is approved. Thank you!` });
+        await sendSms({ to: m.phone, kind: "PAYMENT_RECEIPT", memberId: m.id, body: `Your automatic dues payment of MVR ${intent.amount} (${intent.months} month${intent.months > 1 ? "s" : ""}) was successful. Your dues update once it is approved. Thank you!` });
         charged++;
         continue;
       }
       await db.paymentIntent.update({ where: { id: intent.id }, data: { status: "FAILED" } });
       failed++;
-      await sendSms({ to: m.phone, kind: "DUES_UPCOMING", memberId: m.id, body: `MHPU: We couldn't charge your saved card for dues. Please pay at ${siteUrl}/members/dues or call ${s.hotline}.` });
+      await sendSms({ to: m.phone, kind: "DUES_UPCOMING", memberId: m.id, body: `We couldn't charge your saved card for dues. Please pay at ${siteUrl}/members/dues or call ${s.hotline}.` });
       continue;
     }
-    const r = await sendSms({ to: m.phone, kind: "DUES_UPCOMING", memberId: m.id, body: `MHPU: Your dues (MVR ${intent.amount} for ${intent.months} month${intent.months > 1 ? "s" : ""}) are due. Pay in one tap: ${siteUrl}/pay/${intent.id}` });
+    const r = await sendSms({ to: m.phone, kind: "DUES_UPCOMING", memberId: m.id, body: `Your dues (MVR ${intent.amount} for ${intent.months} month${intent.months > 1 ? "s" : ""}) are due. Pay in one tap: ${siteUrl}/pay/${intent.id}` });
     if (r.ok) linked++; else failed++;
   }
   return { charged, linked, failed };

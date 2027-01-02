@@ -69,5 +69,5 @@ export function duesOwed(
 
 /** The thank-you SMS when a dues payment is approved or recorded. */
 export function thankYouSms(amount: number, months: number, paidUntil: Date) {
-  return `MHPU: Thank you for paying your union dues! We received MVR ${amount} for ${months} month${months > 1 ? "s" : ""}. Your dues are paid until ${paidUntil.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.`;
+  return `Thank you for paying your union dues! We received MVR ${amount} for ${months} month${months > 1 ? "s" : ""}. Your dues are paid until ${paidUntil.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.`;
 }

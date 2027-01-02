@@ -29,7 +29,7 @@ export function SmsComposer({ unions, events, testMode }: { unions: { id: string
         {audience === "CUSTOM" && <Field label="Phone numbers" hint="Separate with commas or new lines"><Textarea name="custom" rows={2} placeholder="7771234, 9601234" /></Field>}
       </div>
       <Field label="Message" hint="Placeholders: {name} {membershipNo} {dueDate} {payLink} {hotline}">
-        <Textarea name="body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder="MHPU: Dear {name}, …" />
+        <Textarea name="body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder="The general meeting is on Saturday at 8 pm…" />
       </Field>
       <p className="text-xs text-muted">{seg.chars} characters · about {seg.segments} SMS per recipient{seg.unicode ? " (Dhivehi/special characters use 70 per SMS)" : ""}</p>
       {preview.count !== undefined && (

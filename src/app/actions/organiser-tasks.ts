@@ -36,7 +36,7 @@ export async function addTask(_: TaskState, fd: FormData): Promise<TaskState> {
       where: { id: { in: organisers.map((o) => o.id) } }, channels, tag: "organiser-task", sentById: user.id,
       subject: `New task: ${title}`,
       paragraphs: [`You have a new task as an MHPU organiser: **${title}**`, ...(details ? [details] : []), ...(dueOn ? [`**Please finish by:** ${formatDay(dueOn)}`] : []), `See your tasks and mark them as done here: ${url}`],
-      sms: `MHPU: new organiser task: ${title.slice(0, 90)}${dueOn ? `, by ${formatDay(dueOn)}` : ""}. ${url}`,
+      sms: `New organiser task: ${title.slice(0, 90)}${dueOn ? `, by ${formatDay(dueOn)}` : ""}. ${url}`,
     });
     const parts = [r.emailSent && `${r.emailSent} emailed`, r.smsSent && `${r.smsSent} SMS sent`].filter(Boolean).join(", ");
     told = r.emailError ? ` The email couldn't be sent (${r.emailError}); they will still see it under My members.` : parts ? ` ${parts}.` : " Nobody could be emailed: no email address on their record.";
